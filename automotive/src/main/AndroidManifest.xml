@@ -45,6 +45,12 @@
             android:name="com.android.automotive"
             android:resource="@xml/automotive_app_desc" />
 
+        <provider
+            android:name="de.jenz.nahtlos.core.artwork.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+
         <!--
             Einrichten, Koppeln und NWC nur im Stand.
             Kein distractionOptimized: die Headunit sperrt die Activity während der Fahrt.
