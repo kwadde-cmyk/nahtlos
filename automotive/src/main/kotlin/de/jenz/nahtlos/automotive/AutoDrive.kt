@@ -9,15 +9,15 @@ object AutoDrive {
     const val TITLE_SP = 32
     const val BODY_SP = 24
     const val ACTION_GAP_DP = 10
-    const val COVER_PARKED_DP = 200
-    const val COVER_DRIVING_DP = 180
+    const val COVER_PARKED_DP = 320
+    const val COVER_DRIVING_DP = 280
     const val COVER_MIN_DP = 72
 
     /**
      * Platz für Titel, Zeiten, Transport und die Aktionsreihe, ohne Cover.
-     * Bewusst großzügig, damit die Reihe auch mit Schriftmetrik auf dem Bildschirm bleibt.
+     * Reduziert, damit das Cover größer wird und die Button-Reihe näher an den unteren Rand rückt.
      */
-    const val CHROME_WITHOUT_COVER_DP = 600
+    const val CHROME_WITHOUT_COVER_DP = 420
 
     /** Breite einer Taste in der Aktionsreihe. Oben gedeckelt, damit sie schmal bleibt, und so weit verkleinert, dass die Reihe ohne Scrollen passt. */
     fun actionButtonWidthDp(rowDp: Int, count: Int, gapDp: Int = ACTION_GAP_DP, maxDp: Int = BUTTON_WIDTH_DP): Int {
