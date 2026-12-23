@@ -208,9 +208,9 @@ class PodcastMediaLibraryService : MediaLibraryService() {
                             withContext(Dispatchers.Main) {
                                 val current = player ?: return@withContext
                                 playbackSync?.suppressPushes()
+                                current.playWhenReady = true
                                 current.setMediaItem(item, position)
                                 current.prepare()
-                                current.play()
                             }
                         }
                     }
@@ -522,6 +522,10 @@ class PodcastMediaLibraryService : MediaLibraryService() {
         override fun onConnect(session: MediaSession, controller: ControllerInfo): MediaSession.ConnectionResult {
             val notification = controller.packageName == packageName &&
                 controller.connectionHints.getBoolean(MediaController.KEY_MEDIA_NOTIFICATION_CONTROLLER_FLAG, false)
+            AppLog.record(
+                "Bibliothek",
+                "onConnect von ${controller.packageName} trusted=${controller.isTrusted} notification=$notification",
+            )
             val fallback = runCatching { super.onConnect(session, controller) }.getOrElse { error ->
                 AppLog.record("Player", "Standard-onConnect für ${controller.packageName}: ${error.message}", error)
                 null
@@ -533,7 +537,11 @@ class PodcastMediaLibraryService : MediaLibraryService() {
                 notificationController = notification,
                 fallbackAccepted = fallback?.isAccepted == true,
             )
-            if (!allowed) return MediaSession.ConnectionResult.reject()
+            if (!allowed) {
+                AppLog.record("Bibliothek", "Verbindung abgelehnt: ${controller.packageName}")
+                return MediaSession.ConnectionResult.reject()
+            }
+            AppLog.record("Bibliothek", "Verbindung akzeptiert: ${controller.packageName}")
             return runCatching { accepted(session) }.getOrElse { error ->
                 AppLog.record(
                     "Player",
