@@ -313,9 +313,23 @@ private fun SyncTab(
 
 @Composable
 private fun NostrTab(nostrModel: de.jenz.nahtlos.core.nostr.NostrViewModel) {
+    val ui by nostrModel.state.collectAsStateWithLifecycle()
     Text("Nostr", style = MaterialTheme.typography.headlineSmall)
-    Text("Nostr-Konto vom Handy holen oder verbinden.", modifier = Modifier.padding(top = 8.dp))
-    // Placeholder - full Nostr UI is in CarNostr
+    Text(
+        if (ui.loggedIn) "Verbunden als ${ui.name}" else "Nicht verbunden.",
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    Button(
+        onClick = { nostrModel.pullFromPhone() },
+        enabled = !ui.busy,
+        modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 12.dp),
+    ) { Text(if (ui.busy) "Hole …" else "Profil vom Server holen") }
+    if (ui.loggedIn) {
+        OutlinedButton(
+            onClick = { nostrModel.logout() },
+            modifier = Modifier.fillMaxWidth().height(48.dp).padding(top = 8.dp),
+        ) { Text("Trennen") }
+    }
 }
 
 @Composable
