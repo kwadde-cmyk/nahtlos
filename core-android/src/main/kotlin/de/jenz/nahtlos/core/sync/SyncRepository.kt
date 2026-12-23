@@ -204,6 +204,19 @@ class SyncRepository @Inject constructor(
         return "Eigenes Geräte-Token für „${created.name}“ gespeichert. Das Admin-Token bleibt am Server gültig."
     }
 
+    suspend fun listDevices(): List<de.jenz.nahtlos.model.DeviceSummary> {
+        val current = settings.read()
+        if (!current.configured) return emptyList()
+        return runCatching { client.listDevices(current) }.getOrDefault(emptyList())
+    }
+
+    suspend fun revokeDevice(id: String): Boolean {
+        val current = settings.read()
+        if (!current.configured) return false
+        return runCatching { client.revokeDevice(current, id); true }.getOrDefault(false)
+    }
+
+
     suspend fun pushSubscription(feedUrl: String) {
         val podcast = db.podcasts().byFeedUrl(EpisodeKeys.normalizeFeedUrl(feedUrl)) ?: return
         db.podcasts().setNeedsSync(podcast.id, true)
