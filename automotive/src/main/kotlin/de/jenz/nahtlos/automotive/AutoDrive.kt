@@ -43,7 +43,7 @@ object AutoDrive {
         return (screenWidthDp * COVER_WIDTH_FRACTION).toInt().coerceAtLeast(1)
     }
 
-    /** Breite einer Transport-Taste, damit −15 / Play / +15 in der Restspalte ohne Scrollen sitzen. */
+    /** Breite einer Transport-Taste, damit Skip / Play / Skip in der Restspalte ohne Scrollen sitzen. */
     fun transportButtonWidthDp(rowDp: Int, count: Int = TRANSPORT_COUNT, gapDp: Int = TRANSPORT_GAP_DP): Int {
         if (count <= 0 || rowDp <= 0) return MIN_TOUCH_DP
         val gaps = gapDp * (count - 1).coerceAtLeast(0)

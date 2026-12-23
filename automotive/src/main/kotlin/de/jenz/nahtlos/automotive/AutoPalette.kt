@@ -18,15 +18,27 @@ object AutoPalette {
         val outline: Long,
     )
 
+    /** Warmes Fast-Schwarz wie im Volvo-Hochformat-Mockup. */
+    const val PAGE = 0xFF0E0B09
+    const val ON_PAGE = 0xFFF7F1E8
+    const val HOPP_ORANGE = 0xFFFF7A1A
+    const val FRAME = 0xFF3A3530
+    const val FRAME_SOFT = 0xFF4A4540
+    const val CARD = 0xFF161210
+    const val CARD_SELECTED = 0xFF2A1C10
+    const val MUTED = 0xFF9A9288
+    const val TRACK = 0xFF2A2622
+    const val TILE = 0xFF14110F
+
     val dark = Tone(
-        page = 0xFF0E0E10,
-        onPage = 0xFFFFF8E7,
-        field = 0xFF2A2A30,
-        text = 0xFFFFF8E7,
-        placeholder = 0xFFE4DCC4,
+        page = PAGE,
+        onPage = ON_PAGE,
+        field = 0xFF1C1814,
+        text = ON_PAGE,
+        placeholder = 0xFFD8D0C4,
         label = 0xFFFFD56A,
         cursor = 0xFFFFD56A,
-        outline = 0xFFFF7A1A,
+        outline = FRAME_SOFT,
     )
 
     val light = Tone(
