@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -46,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -194,298 +199,246 @@ private fun CarSettings(
                 ) {
                     WalletReceive(driving = false)
                 }
-                AutoScreen.Settings -> Column(
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 48.dp, vertical = 12.dp),
-                ) {
-            Text("Nahtlos", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "Geparkt einrichten. Danach spielt die Medien-App ab der Position, an der das Telefon pausiert hat. Dieser Bildschirm hat kein distractionOptimized und bleibt während der Fahrt gesperrt.",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
-            )
-            Button(
-                onClick = { nav = nav.openPairing() },
-                modifier = Modifier.fillMaxWidth().height(76.dp),
-            ) { Text(if (state.configured) "Erneut per QR-Code koppeln" else "Handy per QR-Code koppeln") }
-            Text(
-                "Zeigt den QR-Code und den Kurzcode. Das Handy muss denselben Server erreichen.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
-            )
-            Text("Server-Adresse", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Nur nötig, wenn sie nicht schon im QR-Code steckt und kein NAHTLOS_DEFAULT_SERVER gebaut wurde.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            OutlinedTextField(colors = autoFieldColors(),
-                value = url,
-                onValueChange = { url = it },
-                label = { Text("Server-URL") },
-                placeholder = { Text("http://192.168.1.20:8787") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(16.dp))
-            Text("Token von Hand", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Fallback, wenn das Koppeln nicht geht. Beim Speichern mit dem Admin-Token legt der Server ein eigenes Geräte-Token an.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            OutlinedTextField(colors = autoFieldColors(),
-                value = token,
-                onValueChange = { token = it },
-                label = { Text("Token") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(20.dp))
-            if (Payments.enabled) {
-            Text("Wallet & Zahlungen", style = MaterialTheme.typography.titleMedium)
-            Button(
-                onClick = { nav = nav.openWallet() },
-                modifier = Modifier.fillMaxWidth().height(76.dp).padding(top = 8.dp),
-            ) { Text("Wallet vom Handy holen") }
-            Text(
-                "Eigener NWC-Link, verschlüsselt nur auf diesem Auto. „Wallet vom Handy holen“ nimmt eine Verbindung vom Telefon entgegen. Der Server sieht nur das Chiffrat. Abtippen bleibt der Notfall.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            wallet.storageError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
-            if (wallet.connected) {
-                Text(
-                    listOf(wallet.alias.ifBlank { "Wallet" }, wallet.balanceLabel).filter { it.isNotBlank() }.joinToString(" · "),
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Text("Heute ${wallet.spentToday} von ${wallet.dailyBudget} sats.")
-                OutlinedButton(
-                    onClick = { walletModel.disconnect() },
-                    modifier = Modifier.fillMaxWidth().height(64.dp).padding(top = 8.dp),
-                ) { Text("Wallet trennen") }
-            } else {
-                OutlinedTextField(colors = autoFieldColors(),
-                    value = nwc,
-                    onValueChange = { nwc = it.trim() },
-                    label = { Text("NWC-Link") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-                Button(
-                    onClick = { walletModel.connect(nwc) },
-                    enabled = !wallet.busy && nwc.startsWith("nostr+walletconnect://"),
-                    modifier = Modifier.fillMaxWidth().height(64.dp).padding(top = 8.dp),
-                ) { Text(if (wallet.busy) "Verbinde …" else "Wallet verbinden") }
-            }
-            OutlinedTextField(colors = autoFieldColors(),
-                value = sender,
-                onValueChange = { sender = it.take(40) },
-                label = { Text("Absendername") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            )
-            Text(
-                "Solange Nostr verbunden ist, steht dein Nostr-Name im Boost. Sonst dieser Name. Kurztexte pflegst du am Handy.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(colors = autoFieldColors(),
-                value = defaultSats,
-                onValueChange = { defaultSats = it.filter { char -> char.isDigit() }.take(7) },
-                label = { Text("Schnell-Boost in Sats") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(colors = autoFieldColors(),
-                value = budget,
-                onValueChange = { budget = it.filter { char -> char.isDigit() }.take(8) },
-                label = { Text("Tagesbudget in Sats") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedButton(
-                onClick = { walletModel.saveLimits(sender, defaultSats.toLongOrNull() ?: 210, budget.toLongOrNull() ?: 5000) },
-                modifier = Modifier.fillMaxWidth().height(64.dp),
-            ) { Text("Beträge speichern") }
-            wallet.history.take(5).forEach { payment ->
-                Text(
-                    "${BoostSync.formatWhen(payment.atMs, java.time.ZoneId.systemDefault())} · ${payment.totalSats} sats · ${payment.podcast}",
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                if (payment.message.isNotBlank()) Text(payment.message)
-                payment.lines.forEach { line -> Text(line.text, color = if (line.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
-                if (payment.routingMsat > 0) Text("Routing ${formatSats(payment.routingMsat)}, extra.")
-                if (payment.canRetry) {
-                    androidx.compose.material3.TextButton(onClick = { walletModel.retry(payment.id) }) { Text("Fehlende erneut") }
-                }
-            }
-            }
-            Spacer(Modifier.height(16.dp))
-            Text("Nostr", style = MaterialTheme.typography.titleMedium)
-            Button(
-                onClick = { nav = nav.openNostr() },
-                modifier = Modifier.fillMaxWidth().height(76.dp).padding(top = 8.dp),
-            ) { Text("Nostr-Konto vom Handy") }
-            Text(
-                "Kommentare, Likes und Zaps mit dem Konto aus Amber. Nur im Stand. Der Server bekommt dabei nichts.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-            )
-            Spacer(Modifier.height(16.dp))
-            Text("Puffer für Funklöcher: $buffer Minuten", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Beim Start im Auto wird die aktuelle Folge ab der gespeicherten Stelle in den Cache geladen. Voreinstellung 10 Minuten.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Slider(
-                value = buffer.toFloat(),
-                onValueChange = { buffer = it.roundToInt() },
-                valueRange = PlaybackCachePolicy.MIN_AHEAD_MINUTES.toFloat()..PlaybackCachePolicy.MAX_AHEAD_MINUTES.toFloat(),
-                steps = PlaybackCachePolicy.MAX_AHEAD_MINUTES - PlaybackCachePolicy.MIN_AHEAD_MINUTES - 1,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            )
-            Text("Folgen nachladen für die letzten …", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Ältere Folgen im Feed werden übersprungen. Playlist und gespeicherte Positionen bleiben.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                "Tempo ${"%.1f".format(state.playbackSpeed)}× · zurück ${state.skipBackSec}s · vor ${state.skipForwardSec}s",
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Row {
-                androidx.compose.material3.TextButton(onClick = { viewModel.nudgeSpeed(-1) }, modifier = Modifier.height(56.dp)) { Text("Langsamer") }
-                androidx.compose.material3.TextButton(onClick = { viewModel.nudgeSpeed(1) }, modifier = Modifier.height(56.dp)) { Text("Schneller") }
-            }
-            EpisodeHorizon.entries.forEach { option ->
-                androidx.compose.material3.TextButton(
-                    onClick = {
-                        horizon = option.id
-                        viewModel.setEpisodeHorizon(option.id)
-                    },
-                    modifier = Modifier.height(56.dp),
-                ) { Text(if (option.id == horizon) "● ${option.label}" else option.label) }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Downloads nur ohne Mobilfunk", modifier = Modifier.weight(1f))
-                Switch(checked = unmetered, onCheckedChange = { unmetered = it })
-            }
-            OutlinedTextField(colors = autoFieldColors(),
-                value = limit,
-                onValueChange = { limit = it.filter { char -> char.isDigit() }.take(6) },
-                label = { Text("Speicherlimit (MB)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            )
-            OutlinedTextField(colors = autoFieldColors(),
-                value = deleteHours,
-                onValueChange = { deleteHours = it.filter { char -> char.isDigit() }.take(4) },
-                label = { Text("Gespieltes löschen nach Stunden") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text("Geräte-ID", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
-            SelectionContainer {
-                Text(state.deviceId.ifBlank { "…" }, fontFamily = FontFamily.Monospace)
-            }
-            Text(
-                "Zuletzt synchronisiert: ${formatWhen(state.lastSyncAt)}" +
-                    if (state.pending > 0) " · ${state.pending} wartet" else "",
-                modifier = Modifier.padding(top = 8.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            state.message?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-            }
-            Spacer(Modifier.height(16.dp))
-            Text("Diagnose", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Fehler von Playlist und Bibliothek stehen hier. Geparkt teilen oder auf den Server legen, dann am Handy unter Diagnose „Vom Auto holen“.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (diagnose.isNullOrBlank()) {
-                Text("Noch nichts protokolliert.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-            } else {
-                SelectionContainer {
-                    Text(
-                        diagnose.orEmpty(),
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 12,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-                Row {
-                    androidx.compose.material3.TextButton(onClick = {
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Nahtlos Diagnose")
-                            putExtra(Intent.EXTRA_TEXT, diagnose)
+                AutoScreen.Settings -> {
+                    var tab by remember { mutableIntStateOf(0) }
+                    val tabs = listOf("Sync", "Nostr", "Wallet", "Wiedergabe", "Logs")
+                    Column(Modifier.weight(1f)) {
+                        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 16.dp) {
+                            tabs.forEachIndexed { index, title ->
+                                Tab(
+                                    selected = tab == index,
+                                    onClick = { tab = index },
+                                    text = { Text(title, fontSize = 14.sp) },
+                                )
+                            }
                         }
-                        context.startActivity(Intent.createChooser(send, "Diagnose teilen"))
-                    }) { Text("Teilen") }
-                    androidx.compose.material3.TextButton(onClick = {
-                        viewModel.pushDiagnose(diagnose.orEmpty())
-                    }) { Text("Ans Handy schicken") }
-                }
-            }
-            androidx.compose.material3.TextButton(onClick = viewModel::pullDiagnose) { Text("Vom anderen Gerät holen") }
-            remote?.let { text ->
-                SelectionContainer {
-                    Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 12)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Text("Letzter Absturz", style = MaterialTheme.typography.titleSmall)
-            if (crash.isNullOrBlank()) {
-                Text(
-                    "Keiner protokolliert.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                SelectionContainer {
-                    Text(
-                        crash.orEmpty(),
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 8,
-                    )
-                }
-                Row {
-                    androidx.compose.material3.TextButton(onClick = {
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Nahtlos Absturz")
-                            putExtra(Intent.EXTRA_TEXT, crash)
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 48.dp, vertical = 12.dp),
+                        ) {
+                            when (tab) {
+                                0 -> SyncTab(state, viewModel, url, { url = it }, token, { token = it }, nav, { nav = it })
+                                1 -> NostrTab(nostrModel)
+                                2 -> WalletTab(wallet, walletModel, sender, { sender = it }, defaultSats, { defaultSats = it }, budget, { budget = it })
+                                3 -> PlaybackTab(state, viewModel, buffer, { buffer = it }, unmetered, { unmetered = it }, limit, { limit = it }, deleteHours, { deleteHours = it }, horizon, { horizon = it })
+                                4 -> LogsTab(diagnose, crash, viewModel)
+                            }
                         }
-                        context.startActivity(Intent.createChooser(send, "Absturzbericht teilen"))
-                    }) { Text("Teilen") }
-                    androidx.compose.material3.TextButton(onClick = {
-                        CrashLog.clear(context)
-                        crash = null
-                    }) { Text("Löschen") }
+                    }
                 }
-            }
-            Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = {
-                    viewModel.syncNow(url, token, buffer, unmetered, limit.toIntOrNull() ?: 2048, deleteHours.toIntOrNull() ?: 24, enrollName = "Auto")
-                },
-                modifier = Modifier.fillMaxWidth().height(64.dp),
-            ) { Text(if (state.syncing) "Synchronisiert …" else "Speichern und synchronisieren") }
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = {
-                    viewModel.test(url, token, buffer, unmetered, limit.toIntOrNull() ?: 2048, deleteHours.toIntOrNull() ?: 24, enrollName = "Auto")
-                },
-                modifier = Modifier.fillMaxWidth().height(64.dp),
-            ) { Text("Verbindung prüfen") }
+
+@Composable
+private fun SyncTab(
+    state: de.jenz.nahtlos.core.SettingsUi,
+    viewModel: de.jenz.nahtlos.core.SettingsViewModel,
+    url: String,
+    onUrl: (String) -> Unit,
+    token: String,
+    onToken: (String) -> Unit,
+    nav: AutoNav,
+    onNav: (AutoNav) -> Unit,
+) {
+    val devices by viewModel.devices.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.refreshDevices() }
+    Text("Sync", style = MaterialTheme.typography.headlineSmall)
+    Button(
+        onClick = { onNav(nav.openPairing()) },
+        modifier = Modifier.fillMaxWidth().height(64.dp).padding(top = 12.dp),
+    ) { Text(if (state.configured) "Erneut koppeln" else "Handy koppeln") }
+    OutlinedTextField(
+        colors = autoFieldColors(),
+        value = url,
+        onValueChange = onUrl,
+        label = { Text("Server-URL") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    )
+    OutlinedTextField(
+        colors = autoFieldColors(),
+        value = token,
+        onValueChange = onToken,
+        label = { Text("Token") },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+    Text(
+        "Geräte-ID: ${state.deviceId.ifBlank { "…" }}",
+        modifier = Modifier.padding(top = 12.dp),
+        fontFamily = FontFamily.Monospace,
+    )
+    Text(
+        "Zuletzt synchronisiert: ${formatWhen(state.lastSyncAt)}" +
+            if (state.pending > 0) " · ${state.pending} wartet" else "",
+        modifier = Modifier.padding(top = 4.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(16.dp))
+    Text("Geräte", style = MaterialTheme.typography.titleMedium)
+    if (devices.isEmpty()) {
+        Text("Keine Geräte geladen.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+    } else {
+        devices.forEach { device ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(device.name.ifBlank { device.id.take(8) }, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    val status = if (device.revoked) "gesperrt" else "aktiv"
+                    val last = if (device.lastSeenAt != null && device.lastSeenAt > 0) formatWhen(device.lastSeenAt) else "nie"
+                    Text("$status · letzter Kontakt: $last", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (device.revoked) {
+                    androidx.compose.material3.TextButton(onClick = { viewModel.revokeDevice(device.id) }) {
+                        Text("Löschen")
+                    }
                 }
             }
         }
-        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
+    }
+    Button(
+        onClick = { viewModel.syncNow(url, token, state.bufferAheadMinutes, state.downloadOnUnmeteredOnly, state.downloadLimitMb, state.deletePlayedAfterHours) },
+        modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 16.dp),
+    ) { Text(if (state.syncing) "Synchronisiert …" else "Speichern und synchronisieren") }
+}
+
+@Composable
+private fun NostrTab(nostrModel: de.jenz.nahtlos.core.nostr.NostrViewModel) {
+    Text("Nostr", style = MaterialTheme.typography.headlineSmall)
+    Text("Nostr-Konto vom Handy holen oder verbinden.", modifier = Modifier.padding(top = 8.dp))
+    // Placeholder - full Nostr UI is in CarNostr
+}
+
+@Composable
+private fun WalletTab(
+    wallet: de.jenz.nahtlos.core.wallet.WalletUi,
+    walletModel: de.jenz.nahtlos.core.wallet.WalletViewModel,
+    sender: String,
+    onSender: (String) -> Unit,
+    defaultSats: String,
+    onDefaultSats: (String) -> Unit,
+    budget: String,
+    onBudget: (String) -> Unit,
+) {
+    Text("Wallet", style = MaterialTheme.typography.headlineSmall)
+    if (wallet.connected) {
+        Text(listOf(wallet.alias.ifBlank { "Wallet" }, wallet.balanceLabel).filter { it.isNotBlank() }.joinToString(" · "), modifier = Modifier.padding(top = 8.dp))
+        Text("Heute ${wallet.spentToday} von ${wallet.dailyBudget} sats.")
+        OutlinedButton(
+            onClick = { walletModel.disconnect() },
+            modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 8.dp),
+        ) { Text("Wallet trennen") }
+    } else {
+        Text("Wallet nicht verbunden.", modifier = Modifier.padding(top = 8.dp))
+    }
+    OutlinedTextField(
+        colors = autoFieldColors(),
+        value = sender,
+        onValueChange = onSender,
+        label = { Text("Absendername") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    )
+    OutlinedTextField(
+        colors = autoFieldColors(),
+        value = defaultSats,
+        onValueChange = onDefaultSats,
+        label = { Text("Schnell-Boost in Sats") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+    OutlinedTextField(
+        colors = autoFieldColors(),
+        value = budget,
+        onValueChange = onBudget,
+        label = { Text("Tagesbudget in Sats") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun PlaybackTab(
+    state: de.jenz.nahtlos.core.SettingsUi,
+    viewModel: de.jenz.nahtlos.core.SettingsViewModel,
+    buffer: Int,
+    onBuffer: (Int) -> Unit,
+    unmetered: Boolean,
+    onUnmetered: (Boolean) -> Unit,
+    limit: String,
+    onLimit: (String) -> Unit,
+    deleteHours: String,
+    onDeleteHours: (String) -> Unit,
+    horizon: String,
+    onHorizon: (String) -> Unit,
+) {
+    Text("Wiedergabe", style = MaterialTheme.typography.headlineSmall)
+    Text("Puffer für Funklöcher: $buffer Minuten", modifier = Modifier.padding(top = 12.dp))
+    Slider(
+        value = buffer.toFloat(),
+        onValueChange = { onBuffer(it.roundToInt().coerceIn(1, 30)) },
+        valueRange = 1f..30f,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text("Tempo ${"%.1f".format(state.playbackSpeed)}×", modifier = Modifier.padding(top = 8.dp))
+    Row {
+        androidx.compose.material3.TextButton(onClick = { viewModel.nudgeSpeed(-1) }) { Text("Langsamer") }
+        androidx.compose.material3.TextButton(onClick = { viewModel.nudgeSpeed(1) }) { Text("Schneller") }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Text("Downloads nur ohne Mobilfunk", modifier = Modifier.weight(1f))
+        Switch(checked = unmetered, onCheckedChange = onUnmetered)
+    }
+    OutlinedTextField(
+        colors = autoFieldColors(),
+        value = limit,
+        onValueChange = onLimit,
+        label = { Text("Speicherlimit (MB)") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+    OutlinedTextField(
+        colors = autoFieldColors(),
+        value = deleteHours,
+        onValueChange = onDeleteHours,
+        label = { Text("Gespieltes löschen nach Stunden") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun LogsTab(
+    diagnose: String?,
+    crash: String?,
+    viewModel: de.jenz.nahtlos.core.SettingsViewModel,
+) {
+    val context = LocalContext.current
+    Text("Logs", style = MaterialTheme.typography.headlineSmall)
+    Text("Diagnose", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+    if (diagnose.isNullOrBlank()) {
+        Text("Noch nichts protokolliert.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        SelectionContainer {
+            Text(diagnose, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+    Row(modifier = Modifier.padding(top = 8.dp)) {
+        androidx.compose.material3.TextButton(onClick = { viewModel.pullDiagnose() }) { Text("Vom anderen Gerät holen") }
+        androidx.compose.material3.TextButton(onClick = {
+            withContext(Dispatchers.IO) { de.jenz.nahtlos.core.AppLog.clear(context) }
+        }) { Text("Leeren") }
+    }
+    Text("Letzter Absturz", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
+    if (crash.isNullOrBlank()) {
+        Text("Kein Absturz protokolliert.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        SelectionContainer {
+            Text(crash, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        }
     }
 }
 
