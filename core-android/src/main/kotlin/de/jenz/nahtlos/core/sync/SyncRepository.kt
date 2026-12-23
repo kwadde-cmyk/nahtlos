@@ -207,13 +207,13 @@ class SyncRepository @Inject constructor(
     suspend fun listDevices(): List<de.jenz.nahtlos.model.DeviceSummary> {
         val current = settings.read()
         if (!current.configured) return emptyList()
-        return runCatching { client.listDevices(current) }.getOrDefault(emptyList())
+        return runCatching { api.listDevices(current) }.getOrDefault(emptyList())
     }
 
     suspend fun revokeDevice(id: String): Boolean {
         val current = settings.read()
         if (!current.configured) return false
-        return runCatching { client.revokeDevice(current, id); true }.getOrDefault(false)
+        return runCatching { api.revokeDevice(current, id); true }.getOrDefault(false)
     }
 
 
