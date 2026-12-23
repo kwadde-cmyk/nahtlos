@@ -126,9 +126,9 @@ class PlayerConnection @Inject constructor(
                 current.play()
                 return
             }
+            current.playWhenReady = true
             current.setMediaItem(MediaItem.Builder().setMediaId(episodeKey).build())
             current.prepare()
-            current.play()
         } catch (error: Throwable) {
             val message = error.message ?: "Wiedergabe konnte nicht starten"
             AppLog.record("Player", message, error)
