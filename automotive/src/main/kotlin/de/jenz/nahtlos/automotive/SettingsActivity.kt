@@ -229,6 +229,10 @@ private fun CarSettings(
                     }
                 }
             }
+        }
+        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
+    }
+}
 
 @Composable
 private fun SyncTab(
