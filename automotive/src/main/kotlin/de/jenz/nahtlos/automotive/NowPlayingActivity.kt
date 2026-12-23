@@ -26,8 +26,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -112,7 +118,6 @@ class NowPlayingActivity : ComponentActivity() {
 private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: FeedRepository) {
     val playback by player.state.collectAsStateWithLifecycle()
     val wallet by boosts.state.collectAsStateWithLifecycle()
-    val driving by rememberDriving()
     val scope = rememberCoroutineScope()
     var comment by remember(playback.episodeKey) { mutableStateOf("") }
     val nostr: NostrViewModel = hiltViewModel()
@@ -152,6 +157,11 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
         nostr.refresh()
         boosts.refresh()
     }
+    LaunchedEffect(openMenu, episodeGuid) {
+        if (openMenu == CarMenu.Support) {
+            episodeGuid?.let { nostr.load(it) }
+        }
+    }
     LaunchedEffect(boosts) {
         boosts.outcome.collect { text ->
             banner = text
@@ -160,7 +170,7 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
     }
     val something = playback.title.isNotBlank() || !playback.episodeKey.isNullOrBlank()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val coverEdge = (maxWidth * 0.42f).coerceAtMost(220.dp)
+        val coverEdge = maxWidth * AutoDrive.COVER_WIDTH_FRACTION
         Column(
             Modifier
                 .fillMaxSize()
@@ -173,8 +183,8 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton("Bibliothek") { MediaCenterExit.open(context) }
-                IconButton("Einstellungen") {
+                IconButton("Bibliothek", Icons.Filled.LibraryMusic) { MediaCenterExit.open(context) }
+                IconButton("Einstellungen", Icons.Filled.Settings) {
                     context.startActivity(AutomotiveSetup.preferencesIntent(context.packageName))
                 }
             }
@@ -215,12 +225,14 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Cover(playback.artworkUri, coverEdge.coerceAtLeast(180.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Cover(playback.artworkUri, coverEdge)
                     Column(
-                        Modifier
-                            .weight(1f)
-                            .padding(start = 20.dp),
+                        Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
@@ -246,14 +258,38 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                             Text(clock(playback.positionMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(clock(playback.durationMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TransportRow(Modifier.padding(top = 8.dp)) {
-                            DriveButton("−15s", filled = false, onClick = player::seekBack)
-                            DriveButton(
-                                if (playback.isPlaying) "Pause" else "Play",
-                                filled = true,
-                                onClick = player::toggle,
-                            )
-                            DriveButton("+15s", filled = false, onClick = player::seekForward)
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            val buttonWidth = AutoDrive.transportButtonWidthDp(maxWidth.value.toInt()).dp
+                            val buttonHeight = AutoDrive.transportButtonHeightDp(buttonWidth.value.toInt()).dp
+                            TransportRow(scrollable = false) {
+                                DriveButton(
+                                    "15s",
+                                    filled = false,
+                                    icon = Icons.Filled.FastRewind,
+                                    contentDescription = "15 Sekunden zurück",
+                                    buttonWidth = buttonWidth,
+                                    buttonHeight = buttonHeight,
+                                    onClick = player::seekBack,
+                                )
+                                DriveButton(
+                                    if (playback.isPlaying) "Pause" else "Play",
+                                    filled = true,
+                                    icon = if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    iconOnly = true,
+                                    buttonWidth = buttonWidth,
+                                    buttonHeight = buttonHeight,
+                                    onClick = player::toggle,
+                                )
+                                DriveButton(
+                                    "15s",
+                                    filled = false,
+                                    icon = Icons.Filled.FastForward,
+                                    contentDescription = "15 Sekunden vor",
+                                    buttonWidth = buttonWidth,
+                                    buttonHeight = buttonHeight,
+                                    onClick = player::seekForward,
+                                )
+                            }
                         }
                     }
                 }
@@ -320,7 +356,59 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                         Text("Personen aus dem Feed erscheinen hier.", fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
                     }
                     CarMenu.Support -> {
-                        Text("Nostr", fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+                        Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            if (showLike || showZap) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (showLike) {
+                                        DriveButton(
+                                            "Like",
+                                            filled = false,
+                                            enabled = !nostrUi.busy,
+                                            onClick = { nostr.likeEpisode(episodeGuid!!, podcastGuid) },
+                                        )
+                                    }
+                                    if (showZap) {
+                                        DriveButton(
+                                            nostrUi.zap.label(episodeGuid!!, "Zap ${nostr.defaultSats()}"),
+                                            filled = true,
+                                            enabled = !nostrUi.busy,
+                                            onClick = {
+                                                nostr.zap(
+                                                    target = episodeGuid!!,
+                                                    address = zapAddress!!,
+                                                    sats = nostr.defaultSats(),
+                                                    podcast = showTitle,
+                                                    episode = playback.title,
+                                                    episodeGuid = episodeGuid,
+                                                    podcastGuid = podcastGuid,
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            if (episodeGuid.isNullOrBlank()) {
+                                Text(
+                                    "Diese Folge hat keine GUID.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(top = 12.dp),
+                                )
+                            } else {
+                                CarComments(
+                                    episodeGuid = episodeGuid,
+                                    podcastGuid = podcastGuid,
+                                    showTitle = showTitle,
+                                    episodeTitle = playback.title,
+                                    page = page,
+                                    nostr = nostr,
+                                )
+                            }
+                        }
                     }
                     CarMenu.Boost -> {
                         if (Payments.enabled) {
@@ -373,7 +461,7 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
 }
 
 @Composable
-private fun IconButton(label: String, onClick: () -> Unit) {
+private fun IconButton(label: String, icon: ImageVector, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.size(56.dp).padding(4.dp),
@@ -385,7 +473,7 @@ private fun IconButton(label: String, onClick: () -> Unit) {
         tonalElevation = 0.dp,
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(label.take(1), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Icon(icon, contentDescription = label, modifier = Modifier.size(28.dp))
         }
     }
 }
@@ -441,10 +529,19 @@ private fun MenuChip(label: String, selected: Boolean, icon: ImageVector? = null
 }
 
 @Composable
-private fun TransportRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun TransportRow(
+    modifier: Modifier = Modifier,
+    scrollable: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+        modifier
+            .fillMaxWidth()
+            .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+        horizontalArrangement = Arrangement.spacedBy(
+            if (scrollable) 16.dp else AutoDrive.TRANSPORT_GAP_DP.dp,
+            Alignment.CenterHorizontally,
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         content()
@@ -482,6 +579,10 @@ private fun DriveButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     buttonWidth: Dp = AutoDrive.BUTTON_WIDTH_DP.dp,
+    buttonHeight: Dp = AutoDrive.BUTTON_HEIGHT_DP.dp,
+    icon: ImageVector? = null,
+    iconOnly: Boolean = false,
+    contentDescription: String = label,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -489,7 +590,7 @@ private fun DriveButton(
         enabled = enabled,
         modifier = modifier
             .width(buttonWidth)
-            .height(AutoDrive.BUTTON_HEIGHT_DP.dp),
+            .height(buttonHeight),
         shape = ButtonShape,
         color = if (filled) HoppOrange else Color.Transparent,
         contentColor = if (filled) Ink else HoppOrange,
@@ -497,15 +598,35 @@ private fun DriveButton(
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
     ) {
-        Box(Modifier.fillMaxSize().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            Text(
-                label,
-                fontSize = AutoDrive.LABEL_SP.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            if (icon != null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Icon(
+                        icon,
+                        contentDescription = contentDescription,
+                        modifier = Modifier.size(if (iconOnly) 40.dp else 32.dp),
+                    )
+                    if (!iconOnly) {
+                        Text(
+                            label,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    label,
+                    fontSize = AutoDrive.LABEL_SP.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

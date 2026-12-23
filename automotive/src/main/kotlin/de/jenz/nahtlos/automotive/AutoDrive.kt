@@ -12,6 +12,9 @@ object AutoDrive {
     const val COVER_PARKED_DP = 200
     const val COVER_DRIVING_DP = 180
     const val COVER_MIN_DP = 72
+    const val COVER_WIDTH_FRACTION = 0.5f
+    const val TRANSPORT_GAP_DP = 8
+    const val TRANSPORT_COUNT = 3
 
     /**
      * Platz für Titel, Zeiten, Transport und die Aktionsreihe, ohne Cover.
@@ -33,4 +36,21 @@ object AutoDrive {
         if (viewportHeightDp <= 0) return cap
         return (viewportHeightDp - CHROME_WITHOUT_COVER_DP).coerceIn(COVER_MIN_DP, cap)
     }
+
+    /** Quadratisches Cover über die halbe Bildschirmbreite, ohne festen dp-Deckel. */
+    fun coverHalfWidthDp(screenWidthDp: Int): Int {
+        if (screenWidthDp <= 0) return COVER_MIN_DP
+        return (screenWidthDp * COVER_WIDTH_FRACTION).toInt().coerceAtLeast(1)
+    }
+
+    /** Breite einer Transport-Taste, damit −15 / Play / +15 in der Restspalte ohne Scrollen sitzen. */
+    fun transportButtonWidthDp(rowDp: Int, count: Int = TRANSPORT_COUNT, gapDp: Int = TRANSPORT_GAP_DP): Int {
+        if (count <= 0 || rowDp <= 0) return MIN_TOUCH_DP
+        val gaps = gapDp * (count - 1).coerceAtLeast(0)
+        val share = (rowDp - gaps) / count
+        return share.coerceAtLeast(1)
+    }
+
+    fun transportButtonHeightDp(buttonWidthDp: Int): Int =
+        buttonWidthDp.coerceIn(MIN_TOUCH_DP, BUTTON_HEIGHT_DP)
 }

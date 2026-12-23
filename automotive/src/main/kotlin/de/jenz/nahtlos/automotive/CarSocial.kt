@@ -23,7 +23,6 @@ import de.jenz.nahtlos.nostr.EpisodeComment
 
 @Composable
 fun CarComments(
-    parked: Boolean,
     episodeGuid: String?,
     podcastGuid: String?,
     showTitle: String,
@@ -31,7 +30,7 @@ fun CarComments(
     page: String?,
     nostr: NostrViewModel = hiltViewModel(),
 ) {
-    if (!parked || episodeGuid.isNullOrBlank()) return
+    if (episodeGuid.isNullOrBlank()) return
     val ui by nostr.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
         Text("Kommentare", fontSize = AutoDrive.TITLE_SP.sp, fontWeight = FontWeight.SemiBold)
