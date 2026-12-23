@@ -228,6 +228,7 @@ private fun CarSettings(
                         }
                     }
                 }
+            }
 
 @Composable
 private fun SyncTab(
