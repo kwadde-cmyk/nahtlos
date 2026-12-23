@@ -213,7 +213,8 @@ fun Route.deviceRoutes(database: SyncDatabase, clock: () -> Long, guard: Pairing
     delete("/devices/{id}") {
         val id = call.parameters["id"]?.trim().orEmpty()
         if (id.isEmpty()) throw IllegalArgumentException("Geräte-Id fehlt")
-        if (!database.revokeDevice(id)) {
+        val deleted = database.deleteDevice(id)
+        if (!deleted && !database.revokeDevice(id)) {
             call.respond(HttpStatusCode.NotFound, ErrorBody("Gerät unbekannt"))
             return@delete
         }
