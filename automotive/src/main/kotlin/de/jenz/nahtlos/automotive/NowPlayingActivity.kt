@@ -151,14 +151,13 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
     }
     val something = playback.title.isNotBlank() || !playback.episodeKey.isNullOrBlank()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val coverEdge = AutoDrive.coverEdgeDp(maxHeight.value.toInt(), driving).dp
+        val coverEdge = (maxWidth * 0.42f).coerceAtMost(220.dp)
         Column(
             Modifier
                 .fillMaxSize()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -174,7 +173,7 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
             headline?.let { text ->
                 Text(
                     text,
-                    fontSize = AutoDrive.BODY_SP.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (
                         text.startsWith(BoostSync.OUTCOME_FAIL) ||
@@ -188,95 +187,78 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                         HoppOrange
                     },
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
             }
             if (!something) {
                 Text(
                     "Nichts läuft",
-                    fontSize = AutoDrive.TITLE_SP.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 48.dp),
+                    modifier = Modifier.padding(top = 48.dp).fillMaxWidth(),
                 )
                 Text(
                     "Starte eine Folge aus der Bibliothek oder der Playlist.",
-                    fontSize = AutoDrive.BODY_SP.sp,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 28.dp),
+                    fontSize = 16.sp,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 28.dp).fillMaxWidth(),
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                Cover(playback.artworkUri, coverEdge)
-                Text(
-                    playback.title.ifBlank { "Folge" },
-                    fontSize = AutoDrive.TITLE_SP.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 38.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-                if (playback.artist.isNotBlank()) {
-                    Text(
-                        playback.artist,
-                        fontSize = AutoDrive.BODY_SP.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                Progress(playback)
-                Text(
-                    "${clock(playback.positionMs)} / ${clock(playback.durationMs)}",
-                    fontSize = AutoDrive.BODY_SP.sp,
-                    modifier = Modifier.padding(top = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TransportRow(Modifier.padding(top = 18.dp)) {
-                    DriveButton("−15s", filled = false, onClick = player::seekBack)
-                    DriveButton(
-                        if (playback.isPlaying) "Pause" else "Play",
-                        filled = true,
-                        onClick = player::toggle,
-                    )
-                    DriveButton("+15s", filled = false, onClick = player::seekForward)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Cover(playback.artworkUri, coverEdge)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .padding(start = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            playback.artist.ifBlank { showTitle }.ifBlank { "Podcast" },
+                            fontSize = 14.sp,
+                            color = HoppOrange,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            playback.title.ifBlank { "Folge" },
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 22.sp,
+                        )
+                        Progress(playback)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(clock(playback.positionMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(clock(playback.durationMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TransportRow(Modifier.padding(top = 8.dp)) {
+                            DriveButton("−15s", filled = false, onClick = player::seekBack)
+                            DriveButton(
+                                if (playback.isPlaying) "Pause" else "Play",
+                                filled = true,
+                                onClick = player::toggle,
+                            )
+                            DriveButton("+15s", filled = false, onClick = player::seekForward)
+                        }
+                    }
                 }
                 val showLike = nostrUi.loggedIn && !episodeGuid.isNullOrBlank()
                 val showZap = showLike && Payments.enabled && !zapAddress.isNullOrBlank()
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 16.dp).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    Modifier.fillMaxWidth().padding(top = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (showLike) {
-                        DriveButton("Like", filled = false, onClick = { nostr.likeEpisode(episodeGuid!!, podcastGuid) })
-                    }
-                    if (showZap) {
-                        DriveButton(
-                            nostrUi.zap.label(episodeGuid!!, "Zap"),
-                            filled = true,
-                            enabled = !nostrUi.busy,
-                            onClick = {
-                                nostr.zap(
-                                    target = episodeGuid!!,
-                                    address = zapAddress!!,
-                                    sats = nostr.defaultSats(),
-                                    podcast = showTitle,
-                                    episode = playback.title,
-                                    episodeGuid = episodeGuid,
-                                    podcastGuid = podcastGuid,
-                                )
-                            },
-                        )
-                    }
                     MenuChip("Shownotes", openMenu == CarMenu.Shownotes) { openMenu = if (openMenu == CarMenu.Shownotes) null else CarMenu.Shownotes }
                     MenuChip("Kapitel", openMenu == CarMenu.Chapters) { openMenu = if (openMenu == CarMenu.Chapters) null else CarMenu.Chapters }
                     MenuChip("Personen", openMenu == CarMenu.People) { openMenu = if (openMenu == CarMenu.People) null else CarMenu.People }
-                    MenuChip("Unterstützen", openMenu == CarMenu.Support) { openMenu = if (openMenu == CarMenu.Support) null else CarMenu.Support }
+                    MenuChip("Nost", openMenu == CarMenu.Support) { openMenu = if (openMenu == CarMenu.Support) null else CarMenu.Support }
                     if (Payments.enabled) {
                         MenuChip("Boost", openMenu == CarMenu.Boost) { openMenu = if (openMenu == CarMenu.Boost) null else CarMenu.Boost }
                     }
@@ -284,14 +266,14 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                 when (openMenu) {
                     CarMenu.Shownotes -> {
                         if (notes.isNotBlank()) {
-                            Text(notes, fontSize = AutoDrive.BODY_SP.sp, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
+                            Text(notes, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
                         } else {
-                            Text("Keine Shownotes.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
+                            Text("Keine Shownotes.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
                         }
                     }
                     CarMenu.Chapters -> {
                         if (chapters.isEmpty()) {
-                            Text("Keine Kapitel.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
+                            Text("Keine Kapitel.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
                         } else {
                             Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                                 chapters.sortedBy { it.startMs }.forEach { chapter ->
@@ -301,19 +283,19 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                                         Modifier
                                             .fillMaxWidth()
                                             .clickable { player.seekTo(chapter.startMs) }
-                                            .padding(vertical = 10.dp),
+                                            .padding(vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
                                             clock(chapter.startMs),
-                                            fontSize = AutoDrive.BODY_SP.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (current) HoppOrange else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.width(90.dp),
+                                            modifier = Modifier.width(70.dp),
                                         )
                                         Text(
                                             chapter.title.ifBlank { "Kapitel" },
-                                            fontSize = AutoDrive.BODY_SP.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
                                             color = if (current) HoppOrange else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 2,
@@ -326,10 +308,10 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                         }
                     }
                     CarMenu.People -> {
-                        Text("Personen aus dem Feed erscheinen hier.", modifier = Modifier.padding(top = 16.dp))
+                        Text("Personen aus dem Feed erscheinen hier.", fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
                     }
                     CarMenu.Support -> {
-                        Text("Unterstützen: Funding-Links und Value4Value.", modifier = Modifier.padding(top = 16.dp))
+                        Text("Nostr", fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
                     }
                     CarMenu.Boost -> {
                         if (Payments.enabled) {
@@ -338,7 +320,7 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                                 if (sending) "…" else "Senden",
                                 filled = true,
                                 enabled = !sending,
-                                modifier = Modifier.padding(top = 12.dp),
+                                modifier = Modifier.padding(top = 8.dp),
                                 onClick = {
                                     if (!BoostSync.acceptTap(sending)) return@DriveButton
                                     val key = playback.episodeKey
@@ -371,20 +353,11 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                     Text(
                         it,
                         color = MaterialTheme.colorScheme.error,
-                        fontSize = AutoDrive.BODY_SP.sp,
+                        fontSize = 14.sp,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
                     )
                 }
-                CarComments(
-                    parked = !driving,
-                    episodeGuid = episodeGuid,
-                    podcastGuid = podcastGuid,
-                    showTitle = showTitle,
-                    episodeTitle = playback.title,
-                    page = page,
-                    nostr = nostr,
-                )
             }
         }
     }
@@ -412,16 +385,16 @@ private fun IconButton(label: String, onClick: () -> Unit) {
 private fun MenuChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(AutoDrive.BUTTON_HEIGHT_DP.dp).width(140.dp),
+        modifier = Modifier.height(72.dp).width(72.dp),
         shape = ButtonShape,
         color = if (selected) HoppOrange else Color.Transparent,
         contentColor = if (selected) Ink else HoppOrange,
-        border = if (selected) null else BorderStroke(3.dp, HoppOrange),
+        border = if (selected) null else BorderStroke(2.dp, HoppOrange),
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = AutoDrive.LABEL_SP.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
 }
