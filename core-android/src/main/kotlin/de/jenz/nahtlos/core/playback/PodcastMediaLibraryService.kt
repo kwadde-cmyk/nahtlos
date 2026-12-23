@@ -208,9 +208,22 @@ class PodcastMediaLibraryService : MediaLibraryService() {
                             withContext(Dispatchers.Main) {
                                 val current = player ?: return@withContext
                                 playbackSync?.suppressPushes()
-                                current.playWhenReady = true
                                 current.setMediaItem(item, position)
                                 current.prepare()
+                                current.playWhenReady = true
+                                current.play()
+                                // Sicherstellen, dass nach dem Puffern auch wirklich gestartet wird
+                                val listener = object : Player.Listener {
+                                    override fun onPlaybackStateChanged(state: Int) {
+                                        if (state == Player.STATE_READY && current.playWhenReady && !current.isPlaying) {
+                                            current.play()
+                                        }
+                                        if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
+                                            current.removeListener(this)
+                                        }
+                                    }
+                                }
+                                current.addListener(listener)
                             }
                         }
                     }
