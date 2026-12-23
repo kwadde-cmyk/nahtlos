@@ -46,6 +46,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -387,38 +390,37 @@ private fun IconButton(label: String, onClick: () -> Unit) {
     }
 }
 
-@Composable
-
-private val OstrichIcon = androidx.compose.ui.graphics.vector.ImageVector.Builder(
+private val OstrichIcon: ImageVector = ImageVector.Builder(
     name = "Ostrich",
     defaultWidth = 24.dp,
     defaultHeight = 24.dp,
     viewportWidth = 24f,
     viewportHeight = 24f,
 ).apply {
-    addPath(
-        androidx.compose.ui.graphics.vector.PathData {
-            moveTo(12f, 4f)
-            curveTo(10f, 4f, 8f, 6f, 8f, 8f)
-            curveTo(8f, 9f, 8.5f, 10f, 9f, 10.5f)
-            lineTo(6f, 18f)
-            lineTo(8f, 18f)
-            lineTo(10f, 12f)
-            lineTo(12f, 14f)
-            lineTo(14f, 12f)
-            lineTo(16f, 18f)
-            lineTo(18f, 18f)
-            lineTo(15f, 10.5f)
-            curveTo(15.5f, 10f, 16f, 9f, 16f, 8f)
-            curveTo(16f, 6f, 14f, 4f, 12f, 4f)
-            close()
-            moveTo(11f, 7f)
-            circle(1f)
-        },
-    )
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(12f, 4f)
+        curveTo(10f, 4f, 8f, 6f, 8f, 8f)
+        curveTo(8f, 9f, 8.5f, 10f, 9f, 10.5f)
+        lineTo(6f, 18f)
+        lineTo(8f, 18f)
+        lineTo(10f, 12f)
+        lineTo(12f, 14f)
+        lineTo(14f, 12f)
+        lineTo(16f, 18f)
+        lineTo(18f, 18f)
+        lineTo(15f, 10.5f)
+        curveTo(15.5f, 10f, 16f, 9f, 16f, 8f)
+        curveTo(16f, 6f, 14f, 4f, 12f, 4f)
+        close()
+        moveTo(12f, 7f)
+        arcTo(1f, 1f, 0f, true, true, 10f, 7f)
+        arcTo(1f, 1f, 0f, true, true, 12f, 7f)
+        close()
+    }
 }.build()
 
-private fun MenuChip(label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+@Composable
+private fun MenuChip(label: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.height(80.dp).width(80.dp),

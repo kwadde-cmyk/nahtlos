@@ -223,7 +223,7 @@ private fun CarSettings(
                                 1 -> NostrTab(nostrModel)
                                 2 -> WalletTab(wallet, walletModel, sender, { sender = it }, defaultSats, { defaultSats = it }, budget, { budget = it })
                                 3 -> PlaybackTab(state, viewModel, buffer, { buffer = it }, unmetered, { unmetered = it }, limit, { limit = it }, deleteHours, { deleteHours = it }, horizon, { horizon = it })
-                                4 -> LogsTab(diagnose, crash, viewModel)
+                                4 -> LogsTab(diagnose, crash, viewModel, onDiagnoseCleared = { diagnose = null })
                             }
                         }
                     }
@@ -435,6 +435,7 @@ private fun LogsTab(
     diagnose: String?,
     crash: String?,
     viewModel: de.jenz.nahtlos.core.SettingsViewModel,
+    onDiagnoseCleared: () -> Unit,
 ) {
     val context = LocalContext.current
     Text("Logs", style = MaterialTheme.typography.headlineSmall)
@@ -450,7 +451,7 @@ private fun LogsTab(
         androidx.compose.material3.TextButton(onClick = { viewModel.pullDiagnose() }) { Text("Vom anderen Gerät holen") }
         androidx.compose.material3.TextButton(onClick = {
             AppLog.clear(context)
-            diagnose = null
+            onDiagnoseCleared()
         }) { Text("Leeren") }
     }
     Text("Letzter Absturz", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
