@@ -142,10 +142,13 @@ val state by viewModel.state.collectAsStateWithLifecycle()
                     .widthIn(max = 720.dp),
             ) {
                 when (tab) {
-                    0 -> { /* Sync content below */ }
-                    else -> Text("Tab ${tabs[tab]} — Inhalt folgt")
+                    0 -> SyncTabContent(state, viewModel, url, { url = it }, token, { token = it }, onOpenPairing)
+                    1 -> NostrTabContent()
+                    2 -> WalletTabContent(onOpenBoosts)
+                    3 -> PlaybackTabContent(state, viewModel, buffer, { buffer = it }, unmetered, { unmetered = it }, limit, { limit = it }, deleteHours, { deleteHours = it }, horizon, { horizon = it })
+                    4 -> LogsTabContent(diagnose, crash, viewModel)
                 }
-                if (tab == 0) {
+                if (false) {
             Text(
                 "Phone und Auto teilen sich die Wiedergabeposition. Beim Pausieren wird sie hochgeladen, beim Start im Auto geholt. Der neuere Zeitstempel gewinnt — beide Uhren sollten stimmen.",
                 style = MaterialTheme.typography.bodyLarge,
@@ -356,6 +359,104 @@ val state by viewModel.state.collectAsStateWithLifecycle()
             )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SyncTabContent(
+    state: de.jenz.nahtlos.core.SettingsUi,
+    viewModel: de.jenz.nahtlos.core.SettingsViewModel,
+    url: String,
+    onUrl: (String) -> Unit,
+    token: String,
+    onToken: (String) -> Unit,
+    onOpenPairing: () -> Unit,
+) {
+    Text("Sync", style = MaterialTheme.typography.headlineSmall)
+    OutlinedTextField(
+        value = url,
+        onValueChange = onUrl,
+        label = { Text("Server-URL") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    )
+    OutlinedTextField(
+        value = token,
+        onValueChange = onToken,
+        label = { Text("Token") },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+    Text("Geräte-ID: ${state.deviceId.ifBlank { "…" }}", modifier = Modifier.padding(top = 12.dp), fontFamily = FontFamily.Monospace)
+    Button(
+        onClick = onOpenPairing,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    ) { Text("Auto koppeln") }
+}
+
+@Composable
+private fun NostrTabContent() {
+    Text("Nostr", style = MaterialTheme.typography.headlineSmall)
+    Text("Nostr-Konto verwalten.", modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun WalletTabContent(onOpenBoosts: () -> Unit) {
+    Text("Wallet", style = MaterialTheme.typography.headlineSmall)
+    Button(
+        onClick = onOpenBoosts,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    ) { Text("Boost-Verlauf") }
+}
+
+@Composable
+private fun PlaybackTabContent(
+    state: de.jenz.nahtlos.core.SettingsUi,
+    viewModel: de.jenz.nahtlos.core.SettingsViewModel,
+    buffer: Int,
+    onBuffer: (Int) -> Unit,
+    unmetered: Boolean,
+    onUnmetered: (Boolean) -> Unit,
+    limit: String,
+    onLimit: (String) -> Unit,
+    deleteHours: String,
+    onDeleteHours: (String) -> Unit,
+    horizon: String,
+    onHorizon: (String) -> Unit,
+) {
+    Text("Wiedergabe", style = MaterialTheme.typography.headlineSmall)
+    Text("Puffer: $buffer Minuten", modifier = Modifier.padding(top = 12.dp))
+    Slider(
+        value = buffer.toFloat(),
+        onValueChange = { onBuffer(it.roundToInt().coerceIn(1, 30)) },
+        valueRange = 1f..30f,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text("Tempo ${"%.1f".format(state.playbackSpeed)}×", modifier = Modifier.padding(top = 8.dp))
+    Row {
+        TextButton(onClick = { viewModel.nudgeSpeed(-1) }) { Text("Langsamer") }
+        TextButton(onClick = { viewModel.nudgeSpeed(1) }) { Text("Schneller") }
+    }
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Text("Downloads nur ohne Mobilfunk", modifier = Modifier.weight(1f))
+        Switch(checked = unmetered, onCheckedChange = onUnmetered)
+    }
+}
+
+@Composable
+private fun LogsTabContent(
+    diagnose: String?,
+    crash: String?,
+    viewModel: de.jenz.nahtlos.core.SettingsViewModel,
+) {
+    Text("Logs", style = MaterialTheme.typography.headlineSmall)
+    if (diagnose.isNullOrBlank()) {
+        Text("Noch nichts protokolliert.", modifier = Modifier.padding(top = 8.dp))
+    } else {
+        SelectionContainer {
+            Text(diagnose, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
