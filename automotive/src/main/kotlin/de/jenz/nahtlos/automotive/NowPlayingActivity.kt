@@ -24,6 +24,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -255,12 +261,12 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MenuChip("Shownotes", openMenu == CarMenu.Shownotes) { openMenu = if (openMenu == CarMenu.Shownotes) null else CarMenu.Shownotes }
-                    MenuChip("Kapitel", openMenu == CarMenu.Chapters) { openMenu = if (openMenu == CarMenu.Chapters) null else CarMenu.Chapters }
-                    MenuChip("Personen", openMenu == CarMenu.People) { openMenu = if (openMenu == CarMenu.People) null else CarMenu.People }
+                    MenuChip("Shownotes", openMenu == CarMenu.Shownotes, Icons.Filled.Article) { openMenu = if (openMenu == CarMenu.Shownotes) null else CarMenu.Shownotes }
+                    MenuChip("Kapitel", openMenu == CarMenu.Chapters, Icons.Filled.FormatListNumbered) { openMenu = if (openMenu == CarMenu.Chapters) null else CarMenu.Chapters }
+                    MenuChip("Personen", openMenu == CarMenu.People, Icons.Filled.Person) { openMenu = if (openMenu == CarMenu.People) null else CarMenu.People }
                     MenuChip("Nost", openMenu == CarMenu.Support) { openMenu = if (openMenu == CarMenu.Support) null else CarMenu.Support }
                     if (Payments.enabled) {
-                        MenuChip("Boost", openMenu == CarMenu.Boost) { openMenu = if (openMenu == CarMenu.Boost) null else CarMenu.Boost }
+                        MenuChip("Boost", openMenu == CarMenu.Boost, Icons.Filled.Bolt) { openMenu = if (openMenu == CarMenu.Boost) null else CarMenu.Boost }
                     }
                 }
                 when (openMenu) {
@@ -382,7 +388,7 @@ private fun IconButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MenuChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun MenuChip(label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.height(80.dp).width(80.dp),
@@ -393,8 +399,11 @@ private fun MenuChip(label: String, selected: Boolean, onClick: () -> Unit) {
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            if (icon != null) {
+                Icon(icon, contentDescription = label, modifier = Modifier.size(28.dp))
+            }
+            Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
 }
