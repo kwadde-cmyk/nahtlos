@@ -207,12 +207,12 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                 )
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Cover(playback.artworkUri, coverEdge)
+                    Cover(playback.artworkUri, coverEdge.coerceAtLeast(180.dp))
                     Column(
                         Modifier
                             .weight(1f)
-                            .padding(start = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(start = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
                             playback.artist.ifBlank { showTitle }.ifBlank { "Podcast" },
@@ -385,7 +385,7 @@ private fun IconButton(label: String, onClick: () -> Unit) {
 private fun MenuChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(72.dp).width(72.dp),
+        modifier = Modifier.height(80.dp).width(80.dp),
         shape = ButtonShape,
         color = if (selected) HoppOrange else Color.Transparent,
         contentColor = if (selected) Ink else HoppOrange,
