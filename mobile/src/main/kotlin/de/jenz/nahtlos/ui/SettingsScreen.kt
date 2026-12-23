@@ -31,7 +31,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.Tab
+import androidx.compose.material3.ScrollableTabRowButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,7 +85,9 @@ fun SettingsScreen(
     wide: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+        var tab by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Sync", "Nostr", "Wallet", "Wiedergabe", "Logs")
+val state by viewModel.state.collectAsStateWithLifecycle()
     var url by remember(state.serverUrl) { mutableStateOf(state.serverUrl) }
     var token by remember(state.token) { mutableStateOf(state.token) }
     var buffer by remember(state.bufferAheadMinutes) { mutableIntStateOf(state.bufferAheadMinutes) }
@@ -116,14 +122,30 @@ fun SettingsScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (wide) 48.dp else 20.dp, vertical = 12.dp)
-                .widthIn(max = 720.dp),
-        ) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            var tab by remember { mutableIntStateOf(0) }
+            val tabs = listOf("Sync", "Nostr", "Wallet", "Wiedergabe", "Logs")
+            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
+                tabs.forEachIndexed { index, title ->
+                    Tab(
+                        selected = tab == index,
+                        onClick = { tab = index },
+                        text = { Text(title, fontSize = 13.sp) },
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = if (wide) 48.dp else 20.dp, vertical = 12.dp)
+                    .widthIn(max = 720.dp),
+            ) {
+                when (tab) {
+                    0 -> { /* Sync content below */ }
+                    else -> Text("Tab ${tabs[tab]} — Inhalt folgt")
+                }
+                if (tab == 0) {
             Text(
                 "Phone und Auto teilen sich die Wiedergabeposition. Beim Pausieren wird sie hochgeladen, beim Start im Auto geholt. Der neuere Zeitstempel gewinnt — beide Uhren sollten stimmen.",
                 style = MaterialTheme.typography.bodyLarge,
@@ -332,6 +354,8 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+                }
+            }
         }
     }
 }
