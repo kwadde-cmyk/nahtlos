@@ -293,7 +293,8 @@ private fun SyncTab(
                 Column(Modifier.weight(1f)) {
                     Text(device.name.ifBlank { device.id.take(8) }, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     val status = if (device.revoked) "gesperrt" else "aktiv"
-                    val last = if (device.lastSeenAt != null && device.lastSeenAt > 0) formatWhen(device.lastSeenAt) else "nie"
+                    val lastSeenAt = device.lastSeenAt
+                    val last = if (lastSeenAt != null && lastSeenAt > 0) formatWhen(lastSeenAt) else "nie"
                     Text("$status · letzter Kontakt: $last", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (device.revoked) {
@@ -434,7 +435,8 @@ private fun LogsTab(
     Row(modifier = Modifier.padding(top = 8.dp)) {
         androidx.compose.material3.TextButton(onClick = { viewModel.pullDiagnose() }) { Text("Vom anderen Gerät holen") }
         androidx.compose.material3.TextButton(onClick = {
-            withContext(Dispatchers.IO) { de.jenz.nahtlos.core.AppLog.clear(context) }
+            AppLog.clear(context)
+            diagnose = null
         }) { Text("Leeren") }
     }
     Text("Letzter Absturz", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
