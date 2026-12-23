@@ -434,6 +434,13 @@ class SyncDatabase(path: String) : AutoCloseable {
         }
     }
 
+    fun deleteDevice(id: String): Boolean = synchronized(lock) {
+        connection.prepareStatement("DELETE FROM devices WHERE id = ? AND revoked = 1").use { statement ->
+            statement.setString(1, id)
+            statement.executeUpdate() > 0
+        }
+    }
+
     /** Returns the device id when [token] matches a live device, and bumps last_seen_at. */
     fun touchDevice(token: String, now: Long): String? = synchronized(lock) {
         val hash = EpisodeKeys.sha256(token)
