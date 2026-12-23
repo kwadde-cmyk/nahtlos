@@ -234,7 +234,23 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun pullDiagnose() {
+    
+    private val _devices = MutableStateFlow<List<de.jenz.nahtlos.model.DeviceSummary>>(emptyList())
+    val devices: StateFlow<List<de.jenz.nahtlos.model.DeviceSummary>> = _devices.asStateFlow()
+
+    fun refreshDevices() {
+        viewModelScope.launch {
+            _devices.value = sync.listDevices()
+        }
+    }
+
+    fun revokeDevice(id: String) {
+        viewModelScope.launch {
+            if (sync.revokeDevice(id)) refreshDevices()
+        }
+    }
+
+fun pullDiagnose() {
         viewModelScope.launch {
             _remoteDiagnose.value = try {
                 sync.pullDiagnose()
