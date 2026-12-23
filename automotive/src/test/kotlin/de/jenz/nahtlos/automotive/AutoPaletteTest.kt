@@ -14,4 +14,14 @@ class AutoPaletteTest {
             assertTrue(AutoPalette.contrast(tone.onPage, tone.page) >= 7.0, "Seitentext")
         }
     }
+
+    @Test
+    fun playerChromeStaysWarmDarkWithMutedFrames() {
+        assertTrue(AutoPalette.dark.page == AutoPalette.PAGE)
+        assertTrue(AutoPalette.contrast(AutoPalette.ON_PAGE, AutoPalette.PAGE) >= 7.0)
+        assertTrue(AutoPalette.contrast(AutoPalette.MUTED, AutoPalette.PAGE) >= 4.5)
+        assertTrue(AutoPalette.contrast(AutoPalette.HOPP_ORANGE, AutoPalette.PAGE) >= 4.5)
+        assertTrue(AutoPalette.FRAME == 0xFF3A3530L)
+        assertTrue(AutoPalette.FRAME_SOFT == 0xFF4A4540L)
+    }
 }
