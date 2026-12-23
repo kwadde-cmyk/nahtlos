@@ -264,7 +264,7 @@ private fun NowPlaying(player: PlayerConnection, boosts: BoostService, feeds: Fe
                     MenuChip("Shownotes", openMenu == CarMenu.Shownotes, Icons.Filled.Article) { openMenu = if (openMenu == CarMenu.Shownotes) null else CarMenu.Shownotes }
                     MenuChip("Kapitel", openMenu == CarMenu.Chapters, Icons.Filled.FormatListNumbered) { openMenu = if (openMenu == CarMenu.Chapters) null else CarMenu.Chapters }
                     MenuChip("Personen", openMenu == CarMenu.People, Icons.Filled.Person) { openMenu = if (openMenu == CarMenu.People) null else CarMenu.People }
-                    MenuChip("Nost", openMenu == CarMenu.Support) { openMenu = if (openMenu == CarMenu.Support) null else CarMenu.Support }
+                    MenuChip("Nostr", openMenu == CarMenu.Support, OstrichIcon) { openMenu = if (openMenu == CarMenu.Support) null else CarMenu.Support }
                     if (Payments.enabled) {
                         MenuChip("Boost", openMenu == CarMenu.Boost, Icons.Filled.Bolt) { openMenu = if (openMenu == CarMenu.Boost) null else CarMenu.Boost }
                     }
@@ -388,6 +388,36 @@ private fun IconButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
+
+private val OstrichIcon = androidx.compose.ui.graphics.vector.ImageVector.Builder(
+    name = "Ostrich",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).apply {
+    addPath(
+        androidx.compose.ui.graphics.vector.PathData {
+            moveTo(12f, 4f)
+            curveTo(10f, 4f, 8f, 6f, 8f, 8f)
+            curveTo(8f, 9f, 8.5f, 10f, 9f, 10.5f)
+            lineTo(6f, 18f)
+            lineTo(8f, 18f)
+            lineTo(10f, 12f)
+            lineTo(12f, 14f)
+            lineTo(14f, 12f)
+            lineTo(16f, 18f)
+            lineTo(18f, 18f)
+            lineTo(15f, 10.5f)
+            curveTo(15.5f, 10f, 16f, 9f, 16f, 8f)
+            curveTo(16f, 6f, 14f, 4f, 12f, 4f)
+            close()
+            moveTo(11f, 7f)
+            circle(1f)
+        },
+    )
+}.build()
+
 private fun MenuChip(label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
