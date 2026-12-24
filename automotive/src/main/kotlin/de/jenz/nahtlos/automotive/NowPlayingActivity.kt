@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -105,21 +106,6 @@ import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val HoppOrange = Color(AutoPalette.HOPP_ORANGE)
-private val Frame = Color(AutoPalette.FRAME)
-private val FrameSoft = Color(AutoPalette.FRAME_SOFT)
-private val CardFill = Color(AutoPalette.CARD)
-private val CardSelected = Color(AutoPalette.CARD_SELECTED)
-private val TileFill = Color(AutoPalette.TILE)
-private val Track = Color(AutoPalette.TRACK)
-private val Muted = Color(AutoPalette.MUTED)
-private val Page = Color(AutoPalette.PAGE)
-private val OnPage = Color(AutoPalette.ON_PAGE)
-private val TileShape = RoundedCornerShape(18.dp)
-private val CoverShape = RoundedCornerShape(22.dp)
-private val CardShape = RoundedCornerShape(22.dp)
-private val Hairline = 1.5.dp
-
 private enum class CarMenu { Shownotes, Chapters, People, Support, Boost }
 
 @AndroidEntryPoint
@@ -210,20 +196,52 @@ private fun NowPlaying(
         nostr.refresh()
         boosts.refresh()
     }
-    LaunchedEffect(openMenu, episodeGuid) {
-        if (openMenu == CarMenu.Support) {
-            episodeGuid?.let { nostr.load(it) }
-        }
-    }
-    LaunchedEffect(boosts) {
-        boosts.outcome.collect { text ->
-            banner = text
-            sending = false
-        }
-    }
-    val something = playback.title.isNotBlank() || !playback.episodeKey.isNullOrBlank()
     BoxWithConstraints(Modifier.fillMaxSize().background(Page)) {
-        val coverEdge = minOf(maxWidth * AutoDrive.COVER_WIDTH_FRACTION, maxHeight * 0.38f)
+        val landscape = AutoDrive.landscapeLayout(maxWidth.value, maxHeight.value)
+        val activeMenu = menuFromKey(AutoDrive.visibleMenu(openMenu?.name, landscape))
+        LaunchedEffect(activeMenu, episodeGuid) {
+            if (activeMenu == CarMenu.Support) {
+                episodeGuid?.let { nostr.load(it) }
+            }
+        }
+        LaunchedEffect(boosts) {
+            boosts.outcome.collect { text ->
+                banner = text
+                sending = false
+            }
+        }
+        val something = playback.title.isNotBlank() || !playback.episodeKey.isNullOrBlank()
+        val screenWidth = maxWidth
+        val screenHeight = maxHeight
+        val coverEdge = minOf(screenWidth * AutoDrive.COVER_WIDTH_FRACTION, screenHeight * 0.38f)
+        val showLike = nostrUi.loggedIn && !episodeGuid.isNullOrBlank()
+        val showZap = showLike && Payments.enabled && !zapAddress.isNullOrBlank()
+        val onMenuTap: (CarMenu) -> Unit = { tapped ->
+            openMenu = menuFromKey(AutoDrive.nextMenu(openMenu?.name, tapped.name, landscape))
+        }
+        val sendBoost: () -> Unit = sendBoost@{
+            if (!BoostSync.acceptTap(sending)) return@sendBoost
+            val key = playback.episodeKey
+            if (key.isNullOrBlank()) {
+                banner = "Boost nicht gesendet. Keine Folge in der Wiedergabe."
+                return@sendBoost
+            }
+            sending = true
+            banner = null
+            val note = comment
+            val position = playback.positionMs
+            scope.launch {
+                val text = try {
+                    boosts.outcomeText(boosts.quickBoost(key, position, note))
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    CarControls.boostNotice(SecretScrub.message(error.message))
+                }
+                banner = text
+                sending = false
+            }
+        }
         Column(
             Modifier
                 .fillMaxSize()
@@ -282,277 +300,560 @@ private fun NowPlaying(
                         color = Muted,
                     )
                 }
+            } else if (landscape) {
+                LandscapePlayer(
+                    playback = playback,
+                    showTitle = showTitle,
+                    coverMaxWidth = screenWidth,
+                    coverMaxHeight = screenHeight,
+                    skipBackSec = skipBackSec,
+                    skipForwardSec = skipForwardSec,
+                    player = player,
+                    activeMenu = activeMenu ?: CarMenu.Shownotes,
+                    onMenuTap = onMenuTap,
+                    notes = notes,
+                    chapters = chapters,
+                    people = people,
+                    showLike = showLike,
+                    showZap = showZap,
+                    episodeGuid = episodeGuid,
+                    podcastGuid = podcastGuid,
+                    page = page,
+                    zapAddress = zapAddress,
+                    nostr = nostr,
+                    nostrBusy = nostrUi.busy,
+                    comment = comment,
+                    phrases = wallet.phrases,
+                    sending = sending,
+                    onComment = { comment = it },
+                    onBoost = sendBoost,
+                )
             } else {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 18.dp),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Cover(playback.artworkUri, coverEdge)
-                    Column(
-                        Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            playback.artist.ifBlank { showTitle }.ifBlank { "Podcast" },
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = OnPage,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            lineHeight = 30.sp,
-                        )
-                        Text(
-                            "Podcast",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = HoppOrange,
-                            maxLines = 1,
-                        )
-                        Text(
-                            playback.title.ifBlank { "Folge" },
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = OnPage,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            lineHeight = 24.sp,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                        Progress(playback)
+                PortraitPlayer(
+                    playback = playback,
+                    showTitle = showTitle,
+                    coverEdge = coverEdge,
+                    skipBackSec = skipBackSec,
+                    skipForwardSec = skipForwardSec,
+                    player = player,
+                    openMenu = openMenu,
+                    onMenuTap = onMenuTap,
+                    notes = notes,
+                    chapters = chapters,
+                    people = people,
+                    showLike = showLike,
+                    showZap = showZap,
+                    episodeGuid = episodeGuid,
+                    podcastGuid = podcastGuid,
+                    page = page,
+                    zapAddress = zapAddress,
+                    nostr = nostr,
+                    nostrBusy = nostrUi.busy,
+                    comment = comment,
+                    phrases = wallet.phrases,
+                    sending = sending,
+                    onComment = { comment = it },
+                    onBoost = sendBoost,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.PortraitPlayer(
+    playback: PlayerSnapshot,
+    showTitle: String,
+    coverEdge: Dp,
+    skipBackSec: Int,
+    skipForwardSec: Int,
+    player: PlayerConnection,
+    openMenu: CarMenu?,
+    onMenuTap: (CarMenu) -> Unit,
+    notes: String,
+    chapters: List<Chapter>,
+    people: List<Person>,
+    showLike: Boolean,
+    showZap: Boolean,
+    episodeGuid: String?,
+    podcastGuid: String?,
+    page: String?,
+    zapAddress: String?,
+    nostr: NostrViewModel,
+    nostrBusy: Boolean,
+    comment: String,
+    phrases: List<String>,
+    sending: Boolean,
+    onComment: (String) -> Unit,
+    onBoost: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 18.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Cover(playback.artworkUri, coverEdge)
+        Column(
+            Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            EpisodeMeta(playback, showTitle, titleSize = 26.sp, episodeSize = 18.sp)
+            Progress(playback)
+            TimeRow(playback)
+            TransportControls(player, skipBackSec, skipForwardSec)
+        }
+    }
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        MenuBody(
+            menu = openMenu,
+            playback = playback,
+            player = player,
+            notes = notes,
+            chapters = chapters,
+            people = people,
+            showLike = showLike,
+            showZap = showZap,
+            episodeGuid = episodeGuid,
+            podcastGuid = podcastGuid,
+            showTitle = showTitle,
+            page = page,
+            zapAddress = zapAddress,
+            nostr = nostr,
+            nostrBusy = nostrBusy,
+            comment = comment,
+            phrases = phrases,
+            sending = sending,
+            onComment = onComment,
+            onBoost = onBoost,
+        )
+        PlaybackError(playback.error)
+    }
+    MenuButtons(
+        selected = openMenu,
+        onMenuTap = onMenuTap,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun ColumnScope.LandscapePlayer(
+    playback: PlayerSnapshot,
+    showTitle: String,
+    coverMaxWidth: Dp,
+    coverMaxHeight: Dp,
+    skipBackSec: Int,
+    skipForwardSec: Int,
+    player: PlayerConnection,
+    activeMenu: CarMenu,
+    onMenuTap: (CarMenu) -> Unit,
+    notes: String,
+    chapters: List<Chapter>,
+    people: List<Person>,
+    showLike: Boolean,
+    showZap: Boolean,
+    episodeGuid: String?,
+    podcastGuid: String?,
+    page: String?,
+    zapAddress: String?,
+    nostr: NostrViewModel,
+    nostrBusy: Boolean,
+    comment: String,
+    phrases: List<String>,
+    sending: Boolean,
+    onComment: (String) -> Unit,
+    onBoost: () -> Unit,
+) {
+    val menuHeight = AutoDrive.MENU_CARD_HEIGHT_DP.dp
+    BoxWithConstraints(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+    ) {
+        val coverEdge = minOf(
+            maxWidth * 0.34f,
+            (maxHeight - menuHeight - 10.dp).coerceAtLeast(AutoDrive.COVER_MIN_DP.dp),
+            coverMaxWidth,
+            coverMaxHeight,
+        )
+        Row(
+            Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                Modifier.width(coverEdge).fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Cover(playback.artworkUri, coverEdge)
+                MenuButtons(
+                    selected = activeMenu,
+                    onMenuTap = onMenuTap,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                )
+            }
+            Column(
+                Modifier.weight(1f).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                EpisodeMeta(playback, showTitle, titleSize = 24.sp, episodeSize = 17.sp)
+                Progress(playback)
+                TimeRow(playback)
+                Spacer(Modifier.weight(1f))
+                TransportControls(player, skipBackSec, skipForwardSec)
+                PlaybackError(playback.error)
+            }
+            LandscapeMenuPanel(
+                title = menuTitle(activeMenu),
+                modifier = Modifier.weight(1.15f).fillMaxHeight(),
+            ) {
+                MenuBody(
+                    menu = activeMenu,
+                    playback = playback,
+                    player = player,
+                    notes = notes,
+                    chapters = chapters,
+                    people = people,
+                    showLike = showLike,
+                    showZap = showZap,
+                    episodeGuid = episodeGuid,
+                    podcastGuid = podcastGuid,
+                    showTitle = showTitle,
+                    page = page,
+                    zapAddress = zapAddress,
+                    nostr = nostr,
+                    nostrBusy = nostrBusy,
+                    comment = comment,
+                    phrases = phrases,
+                    sending = sending,
+                    onComment = onComment,
+                    onBoost = onBoost,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LandscapeMenuPanel(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = modifier,
+        shape = CardShape,
+        color = CardFill,
+        border = BorderStroke(Hairline, Frame),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
+    ) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                title,
+                color = HoppOrange,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeMeta(
+    playback: PlayerSnapshot,
+    showTitle: String,
+    titleSize: androidx.compose.ui.unit.TextUnit,
+    episodeSize: androidx.compose.ui.unit.TextUnit,
+) {
+    Text(
+        playback.artist.ifBlank { showTitle }.ifBlank { "Podcast" },
+        fontSize = titleSize,
+        fontWeight = FontWeight.SemiBold,
+        color = OnPage,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        lineHeight = titleSize * 1.15f,
+    )
+    Text(
+        "Podcast",
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Medium,
+        color = HoppOrange,
+        maxLines = 1,
+    )
+    Text(
+        playback.title.ifBlank { "Folge" },
+        fontSize = episodeSize,
+        fontWeight = FontWeight.Medium,
+        color = OnPage,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+        lineHeight = episodeSize * 1.3f,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+}
+
+@Composable
+private fun TimeRow(playback: PlayerSnapshot) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(clock(playback.positionMs), fontSize = 13.sp, color = Muted)
+        Text(clock(playback.durationMs), fontSize = 13.sp, color = Muted)
+    }
+}
+
+@Composable
+private fun TransportControls(
+    player: PlayerConnection,
+    skipBackSec: Int,
+    skipForwardSec: Int,
+) {
+    val playback by player.state.collectAsStateWithLifecycle()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        val buttonWidth = AutoDrive.transportButtonWidthDp(maxWidth.value.toInt()).dp
+        val buttonHeight = AutoDrive.transportButtonHeightDp(buttonWidth.value.toInt()).dp
+        TransportRow {
+            SkipButton(
+                seconds = skipBackSec,
+                forward = false,
+                contentDescription = "$skipBackSec Sekunden zurück",
+                buttonWidth = buttonWidth,
+                buttonHeight = buttonHeight,
+                onClick = player::seekBack,
+            )
+            PlayButton(
+                playing = playback.isPlaying,
+                buttonWidth = buttonWidth,
+                buttonHeight = buttonHeight,
+                onClick = player::toggle,
+            )
+            SkipButton(
+                seconds = skipForwardSec,
+                forward = true,
+                contentDescription = "$skipForwardSec Sekunden vor",
+                buttonWidth = buttonWidth,
+                buttonHeight = buttonHeight,
+                onClick = player::seekForward,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MenuButtons(
+    selected: CarMenu?,
+    onMenuTap: (CarMenu) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MenuCard("Shownotes", selected == CarMenu.Shownotes, Icons.AutoMirrored.Outlined.Article, Modifier.weight(1f)) {
+            onMenuTap(CarMenu.Shownotes)
+        }
+        MenuCard("Kapitel", selected == CarMenu.Chapters, Icons.Outlined.FormatListNumbered, Modifier.weight(1f)) {
+            onMenuTap(CarMenu.Chapters)
+        }
+        MenuCard("Personen", selected == CarMenu.People, Icons.Outlined.Person, Modifier.weight(1f)) {
+            onMenuTap(CarMenu.People)
+        }
+        MenuCard("Nostr", selected == CarMenu.Support, icon = null, modifier = Modifier.weight(1f), wordmark = "Nostr") {
+            onMenuTap(CarMenu.Support)
+        }
+        if (Payments.enabled) {
+            MenuCard("Boost", selected == CarMenu.Boost, Icons.Outlined.Bolt, Modifier.weight(1f)) {
+                onMenuTap(CarMenu.Boost)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuBody(
+    menu: CarMenu?,
+    playback: PlayerSnapshot,
+    player: PlayerConnection,
+    notes: String,
+    chapters: List<Chapter>,
+    people: List<Person>,
+    showLike: Boolean,
+    showZap: Boolean,
+    episodeGuid: String?,
+    podcastGuid: String?,
+    showTitle: String,
+    page: String?,
+    zapAddress: String?,
+    nostr: NostrViewModel,
+    nostrBusy: Boolean,
+    comment: String,
+    phrases: List<String>,
+    sending: Boolean,
+    onComment: (String) -> Unit,
+    onBoost: () -> Unit,
+) {
+    when (menu) {
+        CarMenu.Shownotes -> {
+            if (notes.isNotBlank()) {
+                Text(notes, fontSize = 15.sp, color = OnPage, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
+            } else {
+                Text("Keine Shownotes.", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 12.dp))
+            }
+        }
+        CarMenu.Chapters -> {
+            if (chapters.isEmpty()) {
+                Text("Keine Kapitel.", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 12.dp))
+            } else {
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    chapters.sortedBy { it.startMs }.forEach { chapter ->
+                        val later = chapters.any { it.startMs > chapter.startMs && playback.positionMs >= it.startMs }
+                        val current = playback.positionMs >= chapter.startMs && !later
                         Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { player.seekTo(chapter.startMs) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(clock(playback.positionMs), fontSize = 13.sp, color = Muted)
-                            Text(clock(playback.durationMs), fontSize = 13.sp, color = Muted)
-                        }
-                        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                            val buttonWidth = AutoDrive.transportButtonWidthDp(maxWidth.value.toInt()).dp
-                            val buttonHeight = AutoDrive.transportButtonHeightDp(buttonWidth.value.toInt()).dp
-                            TransportRow {
-                                SkipButton(
-                                    seconds = skipBackSec,
-                                    forward = false,
-                                    contentDescription = "$skipBackSec Sekunden zurück",
-                                    buttonWidth = buttonWidth,
-                                    buttonHeight = buttonHeight,
-                                    onClick = player::seekBack,
-                                )
-                                PlayButton(
-                                    playing = playback.isPlaying,
-                                    buttonWidth = buttonWidth,
-                                    buttonHeight = buttonHeight,
-                                    onClick = player::toggle,
-                                )
-                                SkipButton(
-                                    seconds = skipForwardSec,
-                                    forward = true,
-                                    contentDescription = "$skipForwardSec Sekunden vor",
-                                    buttonWidth = buttonWidth,
-                                    buttonHeight = buttonHeight,
-                                    onClick = player::seekForward,
-                                )
-                            }
-                        }
-                    }
-                }
-                val showLike = nostrUi.loggedIn && !episodeGuid.isNullOrBlank()
-                val showZap = showLike && Payments.enabled && !zapAddress.isNullOrBlank()
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    when (openMenu) {
-                        CarMenu.Shownotes -> {
-                            if (notes.isNotBlank()) {
-                                Text(notes, fontSize = 15.sp, color = OnPage, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
-                            } else {
-                                Text("Keine Shownotes.", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 12.dp))
-                            }
-                        }
-                        CarMenu.Chapters -> {
-                            if (chapters.isEmpty()) {
-                                Text("Keine Kapitel.", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 12.dp))
-                            } else {
-                                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                                    chapters.sortedBy { it.startMs }.forEach { chapter ->
-                                        val later = chapters.any { it.startMs > chapter.startMs && playback.positionMs >= it.startMs }
-                                        val current = playback.positionMs >= chapter.startMs && !later
-                                        Row(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .clickable { player.seekTo(chapter.startMs) }
-                                                .padding(vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                clock(chapter.startMs),
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (current) HoppOrange else Muted,
-                                                modifier = Modifier.width(70.dp),
-                                            )
-                                            Text(
-                                                chapter.title.ifBlank { "Kapitel" },
-                                                fontSize = 14.sp,
-                                                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = if (current) HoppOrange else OnPage,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        CarMenu.People -> {
-                            if (people.isEmpty()) {
-                                Text("Keine Personen im Feed.", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 12.dp))
-                            } else {
-                                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                                    people.forEach { person ->
-                                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                                            Text(person.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = OnPage)
-                                            val detail = listOfNotNull(person.role, person.group).filter { it.isNotBlank() }.joinToString(" · ")
-                                            if (detail.isNotBlank()) {
-                                                Text(detail, fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        CarMenu.Support -> {
-                            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                                if (showLike || showZap) {
-                                    Row(
-                                        Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        if (showLike) {
-                                            DriveButton(
-                                                "Like",
-                                                filled = false,
-                                                enabled = !nostrUi.busy,
-                                                onClick = { nostr.likeEpisode(episodeGuid!!, podcastGuid) },
-                                            )
-                                        }
-                                        if (showZap) {
-                                            DriveButton(
-                                                nostrUi.zap.label(episodeGuid!!, "Zap ${nostr.defaultSats()}"),
-                                                filled = true,
-                                                enabled = !nostrUi.busy,
-                                                onClick = {
-                                                    nostr.zap(
-                                                        target = episodeGuid!!,
-                                                        address = zapAddress!!,
-                                                        sats = nostr.defaultSats(),
-                                                        podcast = showTitle,
-                                                        episode = playback.title,
-                                                        episodeGuid = episodeGuid,
-                                                        podcastGuid = podcastGuid,
-                                                    )
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                                if (episodeGuid.isNullOrBlank()) {
-                                    Text(
-                                        "Diese Folge hat keine GUID.",
-                                        color = Muted,
-                                        fontSize = 15.sp,
-                                        modifier = Modifier.padding(top = 12.dp),
-                                    )
-                                } else {
-                                    CarComments(
-                                        episodeGuid = episodeGuid,
-                                        podcastGuid = podcastGuid,
-                                        showTitle = showTitle,
-                                        episodeTitle = playback.title,
-                                        page = page,
-                                        nostr = nostr,
-                                    )
-                                }
-                            }
-                        }
-                        CarMenu.Boost -> {
-                            if (Payments.enabled) {
-                                BoostCommentField(comment, wallet.phrases) { comment = it }
-                                DriveButton(
-                                    if (sending) "…" else "Senden",
-                                    filled = true,
-                                    enabled = !sending,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-                                    onClick = {
-                                        if (!BoostSync.acceptTap(sending)) return@DriveButton
-                                        val key = playback.episodeKey
-                                        if (key.isNullOrBlank()) {
-                                            banner = "Boost nicht gesendet. Keine Folge in der Wiedergabe."
-                                            return@DriveButton
-                                        }
-                                        sending = true
-                                        banner = null
-                                        val note = comment
-                                        val position = playback.positionMs
-                                        scope.launch {
-                                            val text = try {
-                                                boosts.outcomeText(boosts.quickBoost(key, position, note))
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (error: Exception) {
-                                                CarControls.boostNotice(SecretScrub.message(error.message))
-                                            }
-                                            banner = text
-                                            sending = false
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        null -> Spacer(Modifier.height(8.dp))
-                    }
-                    playback.error?.let {
-                        Text(
-                            it,
-                            color = MaterialTheme.colorScheme.error,
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp).fillMaxWidth(),
-                        )
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MenuCard("Shownotes", openMenu == CarMenu.Shownotes, Icons.AutoMirrored.Outlined.Article, Modifier.weight(1f)) {
-                        openMenu = if (openMenu == CarMenu.Shownotes) null else CarMenu.Shownotes
-                    }
-                    MenuCard("Kapitel", openMenu == CarMenu.Chapters, Icons.Outlined.FormatListNumbered, Modifier.weight(1f)) {
-                        openMenu = if (openMenu == CarMenu.Chapters) null else CarMenu.Chapters
-                    }
-                    MenuCard("Personen", openMenu == CarMenu.People, Icons.Outlined.Person, Modifier.weight(1f)) {
-                        openMenu = if (openMenu == CarMenu.People) null else CarMenu.People
-                    }
-                    MenuCard("Nostr", openMenu == CarMenu.Support, icon = null, modifier = Modifier.weight(1f), wordmark = "Nostr") {
-                        openMenu = if (openMenu == CarMenu.Support) null else CarMenu.Support
-                    }
-                    if (Payments.enabled) {
-                        MenuCard("Boost", openMenu == CarMenu.Boost, Icons.Outlined.Bolt, Modifier.weight(1f)) {
-                            openMenu = if (openMenu == CarMenu.Boost) null else CarMenu.Boost
+                            Text(
+                                clock(chapter.startMs),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (current) HoppOrange else Muted,
+                                modifier = Modifier.width(70.dp),
+                            )
+                            Text(
+                                chapter.title.ifBlank { "Kapitel" },
+                                fontSize = 14.sp,
+                                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (current) HoppOrange else OnPage,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
             }
         }
+        CarMenu.People -> {
+            if (people.isEmpty()) {
+                Text("Keine Personen im Feed.", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 12.dp))
+            } else {
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    people.forEach { person ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            Text(person.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = OnPage)
+                            val detail = listOfNotNull(person.role, person.group).filter { it.isNotBlank() }.joinToString(" · ")
+                            if (detail.isNotBlank()) {
+                                Text(detail, fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        CarMenu.Support -> {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                if (showLike || showZap) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.Start),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (showLike) {
+                            DriveButton(
+                                "Like",
+                                filled = false,
+                                enabled = !nostrBusy,
+                                onClick = { nostr.likeEpisode(episodeGuid!!, podcastGuid) },
+                            )
+                        }
+                        if (showZap) {
+                            DriveButton(
+                                nostr.state.value.zap.label(episodeGuid!!, "Zap ${nostr.defaultSats()}"),
+                                filled = true,
+                                enabled = !nostrBusy,
+                                onClick = {
+                                    nostr.zap(
+                                        target = episodeGuid!!,
+                                        address = zapAddress!!,
+                                        sats = nostr.defaultSats(),
+                                        podcast = showTitle,
+                                        episode = playback.title,
+                                        episodeGuid = episodeGuid,
+                                        podcastGuid = podcastGuid,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+                if (episodeGuid.isNullOrBlank()) {
+                    Text(
+                        "Diese Folge hat keine GUID.",
+                        color = Muted,
+                        fontSize = 15.sp,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                } else {
+                    CarComments(
+                        episodeGuid = episodeGuid,
+                        podcastGuid = podcastGuid,
+                        showTitle = showTitle,
+                        episodeTitle = playback.title,
+                        page = page,
+                        nostr = nostr,
+                    )
+                }
+            }
+        }
+        CarMenu.Boost -> {
+            if (Payments.enabled) {
+                BoostCommentField(comment, phrases, onComment)
+                DriveButton(
+                    if (sending) "…" else "Senden",
+                    filled = true,
+                    enabled = !sending,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                    onClick = onBoost,
+                )
+            }
+        }
+        null -> Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun PlaybackError(error: String?) {
+    error?.let {
+        Text(
+            it,
+            color = MaterialTheme.colorScheme.error,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp).fillMaxWidth(),
+        )
     }
 }
 
@@ -585,7 +886,7 @@ private fun MenuCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(156.dp),
+        modifier = modifier.height(AutoDrive.MENU_CARD_HEIGHT_DP.dp),
         shape = CardShape,
         color = if (selected) CardSelected else CardFill,
         contentColor = HoppOrange,
@@ -594,31 +895,30 @@ private fun MenuCard(
         tonalElevation = 0.dp,
     ) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 14.dp),
+            Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (wordmark != null) {
-                    Text(
-                        wordmark,
-                        color = HoppOrange,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                } else if (icon != null) {
-                    Icon(icon, contentDescription = label, modifier = Modifier.size(40.dp), tint = HoppOrange)
-                }
+            if (wordmark != null) {
+                Text(
+                    wordmark,
+                    color = HoppOrange,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            } else if (icon != null) {
+                Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp), tint = HoppOrange)
             }
             Text(
                 label,
                 color = HoppOrange,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
     }
@@ -786,34 +1086,16 @@ private fun DriveButton(
     filled: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    buttonWidth: Dp = AutoDrive.BUTTON_WIDTH_DP.dp,
-    buttonHeight: Dp = AutoDrive.BUTTON_HEIGHT_DP.dp,
     onClick: () -> Unit,
 ) {
-    Surface(
+    AutoActionButton(
+        label = label,
         onClick = onClick,
+        modifier = modifier,
+        primary = filled,
         enabled = enabled,
-        modifier = modifier
-            .width(buttonWidth)
-            .height(buttonHeight),
-        shape = TileShape,
-        color = if (filled) CardSelected else TileFill,
-        contentColor = if (filled) HoppOrange else OnPage,
-        border = BorderStroke(if (filled) 2.dp else Hairline, if (filled) HoppOrange else FrameSoft),
-        shadowElevation = 0.dp,
-        tonalElevation = 0.dp,
-    ) {
-        Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            Text(
-                label,
-                fontSize = AutoDrive.LABEL_SP.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+        compact = true,
+    )
 }
 
 @Composable
@@ -888,6 +1170,23 @@ private fun PhraseChip(label: String, onClick: () -> Unit) {
             Text(label, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+private fun menuFromKey(key: String?): CarMenu? = when (key) {
+    CarMenu.Shownotes.name -> CarMenu.Shownotes
+    CarMenu.Chapters.name -> CarMenu.Chapters
+    CarMenu.People.name -> CarMenu.People
+    CarMenu.Support.name -> CarMenu.Support
+    CarMenu.Boost.name -> CarMenu.Boost
+    else -> null
+}
+
+private fun menuTitle(menu: CarMenu): String = when (menu) {
+    CarMenu.Shownotes -> "Shownotes"
+    CarMenu.Chapters -> "Kapitel"
+    CarMenu.People -> "Personen"
+    CarMenu.Support -> "Nostr"
+    CarMenu.Boost -> "Boost"
 }
 
 private fun lightningAddress(episode: List<ValueRecipient>, channel: List<ValueRecipient>): String? =

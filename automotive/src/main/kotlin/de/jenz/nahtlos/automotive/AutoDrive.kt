@@ -16,6 +16,12 @@ object AutoDrive {
     const val TRANSPORT_GAP_DP = 8
     const val TRANSPORT_COUNT = 3
 
+    /** Halbhohe Menütasten im Hoch- und Querformat. Bleibt über dem AAOS-Minimum von 76 dp. */
+    const val MENU_CARD_HEIGHT_DP = 78
+
+    /** Kompakte Aktionstasten wie Senden, Like und Zap. */
+    const val COMPACT_ACTION_HEIGHT_DP = 64
+
     /**
      * Platz für Titel, Zeiten, Transport und die Aktionsreihe, ohne Cover.
      * Bewusst großzügig, damit die Reihe auch mit Schriftmetrik auf dem Bildschirm bleibt.
@@ -53,4 +59,18 @@ object AutoDrive {
 
     fun transportButtonHeightDp(buttonWidthDp: Int): Int =
         buttonWidthDp.coerceIn(MIN_TOUCH_DP, BUTTON_HEIGHT_DP)
+
+    /** Querformat, sobald die verfügbare Fläche breiter als hoch ist. */
+    fun landscapeLayout(widthDp: Float, heightDp: Float): Boolean = widthDp > heightDp
+
+    /**
+     * Sichtbares Menü: im Querformat Shownotes, solange noch nichts gewählt ist.
+     * Im Hochformat bleibt der Bereich leer, bis eine Taste getippt wird.
+     */
+    fun visibleMenu(openMenu: String?, landscape: Boolean): String? =
+        openMenu ?: if (landscape) "Shownotes" else null
+
+    /** Querformat wechselt nur zwischen Menüs. Hochformat schließt dieselbe Taste wieder. */
+    fun nextMenu(openMenu: String?, tapped: String, landscape: Boolean): String? =
+        if (landscape) tapped else if (openMenu == tapped) null else tapped
 }

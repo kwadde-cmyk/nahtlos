@@ -2,6 +2,7 @@ package de.jenz.nahtlos.automotive
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -74,6 +75,23 @@ class AutoScreensTest {
         assertTrue(AutoDrive.MIN_TOUCH_DP >= 76)
         assertTrue(AutoDrive.LABEL_SP >= 24)
         assertTrue(AutoDrive.TITLE_SP >= 32)
+        assertTrue(AutoDrive.MENU_CARD_HEIGHT_DP >= 76)
+        assertEquals(78, AutoDrive.MENU_CARD_HEIGHT_DP)
+        assertTrue(AutoDrive.COMPACT_ACTION_HEIGHT_DP in 56..78)
+    }
+
+    @Test
+    fun landscapeFollowsAvailableAreaWithoutASetting() {
+        assertTrue(AutoDrive.landscapeLayout(1280f, 720f))
+        assertFalse(AutoDrive.landscapeLayout(682f, 1100f))
+        assertFalse(AutoDrive.landscapeLayout(800f, 800f))
+        assertEquals("Shownotes", AutoDrive.visibleMenu(null, landscape = true))
+        assertNull(AutoDrive.visibleMenu(null, landscape = false))
+        assertEquals("Kapitel", AutoDrive.visibleMenu("Kapitel", landscape = true))
+        assertEquals("Kapitel", AutoDrive.nextMenu("Shownotes", "Kapitel", landscape = true))
+        assertEquals("Kapitel", AutoDrive.nextMenu("Kapitel", "Kapitel", landscape = true))
+        assertNull(AutoDrive.nextMenu("Kapitel", "Kapitel", landscape = false))
+        assertEquals("Nostr", AutoDrive.nextMenu(null, "Nostr", landscape = false))
     }
 
     @Test

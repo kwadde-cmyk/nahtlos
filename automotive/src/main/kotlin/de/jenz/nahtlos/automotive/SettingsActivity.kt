@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Slider
@@ -260,10 +258,12 @@ private fun SyncTab(
     val devices by viewModel.devices.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.refreshDevices() }
     Text("Sync", style = MaterialTheme.typography.headlineSmall)
-    Button(
+    AutoActionButton(
+        label = if (state.configured) "Erneut koppeln" else "Handy koppeln",
         onClick = { onNav(nav.openPairing()) },
         modifier = Modifier.fillMaxWidth().height(64.dp).padding(top = 12.dp),
-    ) { Text(if (state.configured) "Erneut koppeln" else "Handy koppeln") }
+        primary = true,
+    )
     OutlinedTextField(
         colors = autoFieldColors(),
         value = url,
@@ -310,17 +310,22 @@ private fun SyncTab(
                     Text("$status · letzter Kontakt: $last", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (device.revoked) {
-                    androidx.compose.material3.TextButton(onClick = { viewModel.revokeDevice(device.id) }) {
-                        Text("Löschen")
-                    }
+                    AutoActionButton(
+                        label = "Löschen",
+                        onClick = { viewModel.revokeDevice(device.id) },
+                        compact = true,
+                        primary = false,
+                    )
                 }
             }
         }
     }
-    Button(
+    AutoActionButton(
+        label = if (state.syncing) "Synchronisiert …" else "Speichern und synchronisieren",
         onClick = { viewModel.syncNow(url, token, state.bufferAheadMinutes, state.downloadOnUnmeteredOnly, state.downloadLimitMb, state.deletePlayedAfterHours) },
         modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 16.dp),
-    ) { Text(if (state.syncing) "Synchronisiert …" else "Speichern und synchronisieren") }
+        primary = true,
+    )
 }
 
 @Composable
@@ -331,16 +336,20 @@ private fun NostrTab(nostrModel: de.jenz.nahtlos.core.nostr.NostrViewModel) {
         if (ui.loggedIn) "Verbunden als ${ui.name}" else "Nicht verbunden.",
         modifier = Modifier.padding(top = 8.dp),
     )
-    Button(
+    AutoActionButton(
+        label = if (ui.busy) "Hole …" else "Profil vom Server holen",
         onClick = { nostrModel.pullFromPhone() },
         enabled = !ui.busy,
         modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 12.dp),
-    ) { Text(if (ui.busy) "Hole …" else "Profil vom Server holen") }
+        primary = true,
+    )
     if (ui.loggedIn) {
-        OutlinedButton(
+        AutoActionButton(
+            label = "Trennen",
             onClick = { nostrModel.logout() },
             modifier = Modifier.fillMaxWidth().height(48.dp).padding(top = 8.dp),
-        ) { Text("Trennen") }
+            primary = false,
+        )
     }
 }
 
@@ -359,10 +368,12 @@ private fun WalletTab(
     if (wallet.connected) {
         Text(listOf(wallet.alias.ifBlank { "Wallet" }, wallet.balanceLabel).filter { it.isNotBlank() }.joinToString(" · "), modifier = Modifier.padding(top = 8.dp))
         Text("Heute ${wallet.spentToday} von ${wallet.dailyBudget} sats.")
-        OutlinedButton(
+        AutoActionButton(
+            label = "Wallet trennen",
             onClick = { walletModel.disconnect() },
             modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 8.dp),
-        ) { Text("Wallet trennen") }
+            primary = false,
+        )
     } else {
         Text("Wallet nicht verbunden.", modifier = Modifier.padding(top = 8.dp))
     }
@@ -416,9 +427,9 @@ private fun PlaybackTab(
         modifier = Modifier.fillMaxWidth(),
     )
     Text("Tempo ${"%.1f".format(state.playbackSpeed)}×", modifier = Modifier.padding(top = 8.dp))
-    Row {
-        androidx.compose.material3.TextButton(onClick = { viewModel.nudgeSpeed(-1) }) { Text("Langsamer") }
-        androidx.compose.material3.TextButton(onClick = { viewModel.nudgeSpeed(1) }) { Text("Schneller") }
+    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+        AutoActionButton(label = "Langsamer", onClick = { viewModel.nudgeSpeed(-1) }, compact = true, primary = false)
+        AutoActionButton(label = "Schneller", onClick = { viewModel.nudgeSpeed(1) }, compact = true, primary = false)
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
         Text("Downloads nur ohne Mobilfunk", modifier = Modifier.weight(1f))
@@ -468,13 +479,21 @@ private fun LogsTab(
             Text(playbackLog, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
-    Row(modifier = Modifier.padding(top = 8.dp)) {
-        androidx.compose.material3.TextButton(onClick = { viewModel.pullDiagnose() }) { Text("Vom anderen Gerät holen") }
-        androidx.compose.material3.TextButton(onClick = {
-            AppLog.clear(context)
-            PlaybackLog.clear(context)
-            onDiagnoseCleared()
-        }) { Text("Leeren") }
+    Row(
+        modifier = Modifier.padding(top = 8.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+    ) {
+        AutoActionButton(label = "Vom anderen Gerät holen", onClick = { viewModel.pullDiagnose() }, compact = true, primary = false)
+        AutoActionButton(
+            label = "Leeren",
+            compact = true,
+            primary = false,
+            onClick = {
+                AppLog.clear(context)
+                PlaybackLog.clear(context)
+                onDiagnoseCleared()
+            },
+        )
     }
     Text("Letzter Absturz", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
     if (crash.isNullOrBlank()) {
@@ -496,12 +515,21 @@ private fun SettingsBar(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Button(onClick = onBack, modifier = Modifier.height(64.dp)) { Text("Zurück") }
+        AutoActionButton(
+            label = "Zurück",
+            onClick = onBack,
+            modifier = Modifier.height(64.dp),
+            primary = true,
+            compact = true,
+        )
         if (showMediaCenter) {
-            OutlinedButton(
+            AutoActionButton(
+                label = "Mediencenter",
                 onClick = onMediaCenter,
                 modifier = Modifier.padding(start = 12.dp).height(64.dp),
-            ) { Text("Mediencenter") }
+                primary = false,
+                compact = true,
+            )
         }
     }
 }
