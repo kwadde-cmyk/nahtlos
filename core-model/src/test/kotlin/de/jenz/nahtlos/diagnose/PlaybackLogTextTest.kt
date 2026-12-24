@@ -58,4 +58,41 @@ class PlaybackLogTextTest {
         assertEquals("20 s", PlaybackLogText.formatElapsed(20_000))
         assertEquals("1:05 (65000 ms)", PlaybackLogText.formatPosition(65_000))
     }
+
+    @Test
+    fun stallIsMarkedWhenPositionDoesNotAdvance() {
+        assertTrue(PlaybackLogText.positionAdvanced(1_000, 2_000))
+        assertTrue(PlaybackLogText.positionAdvanced(20_000, 5_000))
+        assertFalse(PlaybackLogText.positionAdvanced(10_000, 10_200))
+        assertFalse(PlaybackLogText.stalled(playWhenReady = true, isPlaying = true, stalledForMs = 5_000))
+        assertTrue(PlaybackLogText.stalled(playWhenReady = true, isPlaying = true, stalledForMs = 10_000))
+        assertTrue(PlaybackLogText.stalled(playWhenReady = true, isPlaying = false, stalledForMs = 10_000))
+        assertFalse(PlaybackLogText.stalled(playWhenReady = false, isPlaying = false, stalledForMs = 10_000))
+        val moving = PlaybackLogText.heartbeatLine("Position=0:20 spielt=ja playWhenReady=true", null, muted = false)
+        assertEquals("Stand Position=0:20 spielt=ja playWhenReady=true", moving)
+        val stalled = PlaybackLogText.heartbeatLine("Position=0:20 spielt=ja playWhenReady=true", 10_000, muted = true)
+        assertEquals("Stand Position=0:20 spielt=ja playWhenReady=true Stillstand=10 s stumm=ja", stalled)
+    }
+
+    @Test
+    fun audioRouteKeepsShortNamesAndDropsAddresses() {
+        assertEquals("BT-01", PlaybackLogText.shortDeviceName("BT-01"))
+        assertEquals(null, PlaybackLogText.shortDeviceName("AA:BB:CC:DD:EE:FF"))
+        assertEquals(null, PlaybackLogText.shortDeviceName("  "))
+        assertEquals(
+            "Audioausgabe verbunden Typ=Bluetooth Name=BT-01",
+            PlaybackLogText.audioRouteLine("verbunden", "Bluetooth", "BT-01"),
+        )
+        assertEquals(
+            "Audioausgabe getrennt Typ=Bluetooth",
+            PlaybackLogText.audioRouteLine("getrennt", "Bluetooth", "11:22:33:44:55:66"),
+        )
+        val error = PlaybackLogText.safeAudioError(
+            "WriteException",
+            "failed https://cdn.example/folge.mp3 AA:BB:CC:DD:EE:FF",
+        )
+        assertFalse(error.contains("https://"))
+        assertFalse(error.contains("AA:BB:CC"))
+        assertTrue(error.contains("WriteException"))
+    }
 }

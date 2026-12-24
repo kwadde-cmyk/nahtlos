@@ -57,4 +57,21 @@ class PlaybackLogTest {
         PlaybackLog.clear(context)
         assertNull(PlaybackLog.read(context))
     }
+
+    @Test
+    fun appendKeepsRecentLinesAndCapsTheFile() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        PlaybackLog.install(context)
+        PlaybackLog.clear(context)
+        repeat(45) { index ->
+            PlaybackLog.record("Stand Position=0:${index.toString().padStart(2, '0')} spielt=ja playWhenReady=true")
+        }
+        val playback = PlaybackLog.read(context)
+        assertNotNull(playback)
+        assertTrue(playback!!.contains("Stand Position=0:00"))
+        assertTrue(playback.contains("Stand Position=0:44"))
+        val file = context.filesDir.resolve("playback-log.txt")
+        assertTrue(file.length() <= 256_000)
+        PlaybackLog.clear(context)
+    }
 }
