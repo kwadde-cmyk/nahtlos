@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -141,10 +139,12 @@ fun CarPairing(
             Text("Dieses Auto ist bereits gekoppelt.", modifier = Modifier.padding(bottom = 8.dp))
         }
         if (ui.phase == "idle") {
-            Button(
+            AutoActionButton(
+                label = if (configured) "QR-Code erneut anzeigen" else "QR-Code anzeigen",
                 onClick = { viewModel.start(serverUrl) },
                 modifier = Modifier.fillMaxWidth().height(64.dp),
-            ) { Text(if (configured) "QR-Code erneut anzeigen" else "QR-Code anzeigen") }
+                primary = true,
+            )
         } else {
             if (ui.link.isNotBlank()) {
                 val image = remember(ui.link) { pairingQr(ui.link) }
@@ -169,10 +169,12 @@ fun CarPairing(
             }
             Text(ui.message, modifier = Modifier.padding(top = 8.dp))
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
+            AutoActionButton(
+                label = "Abbrechen",
                 onClick = { viewModel.reset() },
                 modifier = Modifier.fillMaxWidth().height(64.dp),
-            ) { Text("Abbrechen") }
+                primary = false,
+            )
         }
     }
 }

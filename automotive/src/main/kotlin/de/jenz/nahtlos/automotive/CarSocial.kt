@@ -1,10 +1,10 @@
 package de.jenz.nahtlos.automotive
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,12 +34,12 @@ fun CarComments(
     if (episodeGuid.isNullOrBlank()) return
     val ui by nostr.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
-        Text("Kommentare", fontSize = AutoDrive.TITLE_SP.sp, fontWeight = FontWeight.SemiBold)
+        Text("Kommentare", fontSize = AutoDrive.TITLE_SP.sp, fontWeight = FontWeight.SemiBold, color = OnPage)
         if (!ui.loggedIn) {
             Text(
                 "Zum Schreiben in den Einstellungen mit dem Handy anmelden.",
                 fontSize = AutoDrive.BODY_SP.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Muted,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
@@ -46,7 +47,7 @@ fun CarComments(
             Text(
                 "Noch keine Kommentare auf den Relays.",
                 fontSize = AutoDrive.BODY_SP.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Muted,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
@@ -60,15 +61,19 @@ fun CarComments(
                 onValueChange = { text = it.take(2_000) },
                 label = { Text("Kommentar") },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                colors = autoFieldColors(),
             )
             Row(Modifier.padding(top = 8.dp)) {
-                androidx.compose.material3.Button(
+                AutoActionButton(
+                    label = "Senden",
                     enabled = text.isNotBlank() && !ui.busy,
+                    compact = true,
+                    primary = true,
                     onClick = {
                         nostr.comment(episodeGuid, podcastGuid, showTitle, episodeTitle, page, text)
                         text = ""
                     },
-                ) { Text("Senden", fontSize = AutoDrive.BODY_SP.sp) }
+                )
             }
         }
     }
@@ -84,9 +89,9 @@ private fun CommentBlock(
     nostr: NostrViewModel,
 ) {
     val author = name?.ifBlank { null } ?: comment.pubkey.take(8)
-    Text(author, fontWeight = FontWeight.SemiBold, fontSize = AutoDrive.BODY_SP.sp, modifier = Modifier.padding(top = 12.dp))
+    Text(author, fontWeight = FontWeight.SemiBold, fontSize = AutoDrive.BODY_SP.sp, color = OnPage, modifier = Modifier.padding(top = 12.dp))
     if (comment.body.isNotBlank()) {
-        Text(comment.body, fontSize = AutoDrive.BODY_SP.sp)
+        Text(comment.body, fontSize = AutoDrive.BODY_SP.sp, color = OnPage)
     }
     val likes = comment.likes.size
     Text(
@@ -94,17 +99,27 @@ private fun CommentBlock(
             append(if (likes == 1) "1 Like" else "$likes Likes")
             if (comment.zappedSats > 0) append(" · ${comment.zappedSats} sats")
         },
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = Muted,
         fontSize = AutoDrive.BODY_SP.sp,
     )
     if (me.length == 64) {
-        Row {
-            androidx.compose.material3.TextButton(
+        Row(
+            Modifier.padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AutoActionButton(
+                label = if (me in comment.likes) "Geliked" else "Like",
+                compact = true,
+                primary = false,
                 onClick = { nostr.likeComment(episodeGuid, comment) },
-            ) { Text(if (me in comment.likes) "Geliked" else "Like") }
+            )
             val address = nostr.state.value.authors[comment.pubkey]?.lud16
             if (!address.isNullOrBlank()) {
-                androidx.compose.material3.TextButton(
+                AutoActionButton(
+                    label = nostr.state.value.zap.label(comment.id, "Zap ${nostr.defaultSats()}"),
+                    compact = true,
+                    primary = true,
                     onClick = {
                         nostr.zap(
                             target = comment.id,
@@ -119,12 +134,12 @@ private fun CommentBlock(
                             eventAuthor = comment.pubkey,
                         )
                     },
-                ) { Text(nostr.state.value.zap.label(comment.id, "Zap ${nostr.defaultSats()}")) }
+                )
             }
         }
     }
     comment.replies.take(4).forEach { reply ->
         val replyName = nostr.state.value.authors[reply.pubkey]?.name?.ifBlank { null } ?: reply.pubkey.take(8)
-        Text("$replyName: ${reply.body}", fontSize = AutoDrive.BODY_SP.sp, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+        Text("$replyName: ${reply.body}", fontSize = AutoDrive.BODY_SP.sp, color = OnPage, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
     }
 }

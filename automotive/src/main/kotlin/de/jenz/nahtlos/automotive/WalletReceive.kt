@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -197,22 +195,28 @@ fun WalletReceive(driving: Boolean, viewModel: WalletReceiveViewModel = hiltView
             "arrived" -> {
                 Text(ui.message)
                 if (ui.senderName.isNotBlank()) Text("Von ${ui.senderName}.", modifier = Modifier.padding(top = 8.dp))
-                Button(
+                AutoActionButton(
+                    label = "Übernehmen",
                     onClick = { viewModel.confirm(driving) },
                     enabled = !driving,
                     modifier = Modifier.fillMaxWidth().height(76.dp).padding(top = 16.dp),
-                ) { Text("Übernehmen") }
-                OutlinedButton(
+                    primary = true,
+                )
+                AutoActionButton(
+                    label = "Verwerfen",
                     onClick = { viewModel.abandon("Verworfen. Nichts gespeichert.") },
                     modifier = Modifier.fillMaxWidth().height(64.dp).padding(top = 8.dp),
-                ) { Text("Verwerfen") }
+                    primary = false,
+                )
             }
             "done", "error" -> Text(ui.message)
             else -> {
-                Button(
+                AutoActionButton(
+                    label = "Code anzeigen",
                     onClick = { viewModel.start() },
                     modifier = Modifier.fillMaxWidth().height(76.dp),
-                ) { Text("Code anzeigen") }
+                    primary = true,
+                )
             }
         }
         Spacer(Modifier.height(12.dp))

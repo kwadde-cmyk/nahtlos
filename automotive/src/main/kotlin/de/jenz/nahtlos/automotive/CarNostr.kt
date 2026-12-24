@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,16 +31,20 @@ fun CarNostr(nostr: NostrViewModel) {
         if (ui.loggedIn) {
             Text(ui.name.ifBlank { "Angemeldet" }, style = MaterialTheme.typography.titleLarge)
             Text(ui.pubkey.take(16) + "…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(
+            AutoActionButton(
+                label = "Abmelden",
                 onClick = nostr::logout,
                 modifier = Modifier.fillMaxWidth().height(76.dp).padding(top = 8.dp),
-            ) { Text("Abmelden") }
+                primary = false,
+            )
         }
-        Button(
+        AutoActionButton(
+            label = if (ui.busy) "Hole …" else "Konto vom Handy holen",
             onClick = nostr::pullFromPhone,
             enabled = !ui.busy,
             modifier = Modifier.fillMaxWidth().height(76.dp),
-        ) { Text(if (ui.busy) "Hole …" else "Konto vom Handy holen") }
+            primary = true,
+        )
         if (ui.notice.isNotBlank()) Text(ui.notice, modifier = Modifier.padding(top = 8.dp))
         Text("Relays", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp))
         OutlinedTextField(
@@ -50,10 +52,13 @@ fun CarNostr(nostr: NostrViewModel) {
             onValueChange = { relays = it },
             label = { Text("Eine Adresse pro Zeile") },
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            colors = autoFieldColors(),
         )
-        OutlinedButton(
+        AutoActionButton(
+            label = "Relays speichern",
             onClick = { nostr.saveRelays(relays) },
             modifier = Modifier.fillMaxWidth().height(64.dp).padding(top = 8.dp),
-        ) { Text("Relays speichern") }
+            primary = false,
+        )
     }
 }
