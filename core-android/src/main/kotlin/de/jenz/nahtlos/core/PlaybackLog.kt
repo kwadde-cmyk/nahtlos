@@ -9,12 +9,17 @@ import java.time.temporal.ChronoUnit
 /**
  * Wiedergabe-Protokoll der letzten 24 Stunden im app-privaten Speicher.
  * Getrennt von [AppLog], das nur 5 Minuten behält. Geht nicht an den Server.
+ *
+ * Neue Zeilen werden angehängt. Aufräumen und Kürzen laufen nur gelegentlich,
+ * damit periodische Stand-Zeilen die Wiedergabe nicht belasten.
  */
 object PlaybackLog {
     private const val FILE_NAME = "playback-log.txt"
 
     @Volatile
     private var app: Context? = null
+
+    private var writesSinceCompact = 0
 
     fun install(context: Context) {
         app = context.applicationContext
@@ -26,10 +31,13 @@ object PlaybackLog {
         val safe = DiagnoseText.scrub(line).let { if (it.endsWith("\n")) it else "$it\n" }
         synchronized(this) {
             val file = context.filesDir.resolve(FILE_NAME)
-            val previous = if (file.isFile) file.readText() else ""
-            val cutoff = Instant.now().minus(PlaybackLogText.RETENTION_HOURS, ChronoUnit.HOURS)
-            val kept = PlaybackLogText.keepRecent(previous, cutoff)
-            file.writeText(PlaybackLogText.cap(kept + safe))
+            file.appendText(safe)
+            writesSinceCompact += 1
+            if (file.length() > PlaybackLogText.MAX_CHARS ||
+                writesSinceCompact >= PlaybackLogText.COMPACT_EVERY_WRITES
+            ) {
+                compact(file)
+            }
         }
     }
 
@@ -46,6 +54,17 @@ object PlaybackLog {
     }
 
     fun clear(context: Context) {
-        context.applicationContext.filesDir.resolve(FILE_NAME).delete()
+        synchronized(this) {
+            writesSinceCompact = 0
+            context.applicationContext.filesDir.resolve(FILE_NAME).delete()
+        }
+    }
+
+    private fun compact(file: java.io.File) {
+        val previous = if (file.isFile) file.readText() else ""
+        val cutoff = Instant.now().minus(PlaybackLogText.RETENTION_HOURS, ChronoUnit.HOURS)
+        val kept = PlaybackLogText.keepRecent(previous, cutoff)
+        file.writeText(PlaybackLogText.cap(kept))
+        writesSinceCompact = 0
     }
 }

@@ -82,6 +82,7 @@ class PodcastMediaLibraryService : MediaLibraryService() {
     private var effects: PlaybackEffects? = null
     private var playbackProbe: PlaybackProbe? = null
     private var networkWatch: PlaybackNetworkWatch? = null
+    private var audioRouteWatch: PlaybackAudioRouteWatch? = null
     private val fallingBack = mutableSetOf<String>()
     private val probed = mutableSetOf<String>()
     private val adoptGate = Mutex()
@@ -112,10 +113,11 @@ class PodcastMediaLibraryService : MediaLibraryService() {
             .build()
         player = exo
         PlaybackLog.install(this)
-        val probe = PlaybackProbe(exo)
+        val probe = PlaybackProbe(exo, this)
         playbackProbe = probe
         probe.attach()
         networkWatch = PlaybackNetworkWatch(this).also { it.start() }
+        audioRouteWatch = PlaybackAudioRouteWatch(this).also { it.start() }
         val fx = PlaybackEffects(exo, settings, feeds, artwork, scope)
         effects = fx
         exo.addListener(object : Player.Listener {
@@ -399,6 +401,8 @@ class PodcastMediaLibraryService : MediaLibraryService() {
         playbackSync?.flushBlocking()
         networkWatch?.stop()
         networkWatch = null
+        audioRouteWatch?.stop()
+        audioRouteWatch = null
         playbackProbe?.detach()
         playbackProbe = null
         effects?.release()

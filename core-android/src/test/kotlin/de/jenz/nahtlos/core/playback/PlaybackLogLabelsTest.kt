@@ -1,8 +1,11 @@
 package de.jenz.nahtlos.core.playback
 
+import android.media.AudioDeviceInfo
 import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackLogLabelsTest {
@@ -38,5 +41,21 @@ class PlaybackLogLabelsTest {
         assertEquals("Play", PlaybackLogLabels.playerCommand(Player.COMMAND_PLAY_PAUSE, false))
         assertEquals("Stop", PlaybackLogLabels.playerCommand(Player.COMMAND_STOP, true))
         assertNull(PlaybackLogLabels.playerCommand(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, true))
+    }
+
+    @Test
+    fun audioOutputsStayReadableWithoutAddresses() {
+        assertEquals("Bluetooth", PlaybackLogLabels.audioDeviceType(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
+        assertEquals("Lautsprecher", PlaybackLogLabels.audioDeviceType(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
+        assertEquals("Kabelkopfhörer", PlaybackLogLabels.audioDeviceType(AudioDeviceInfo.TYPE_WIRED_HEADPHONES))
+        assertTrue(PlaybackLogLabels.isLoggedOutput(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, sink = true))
+        assertFalse(PlaybackLogLabels.isLoggedOutput(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, sink = false))
+        assertFalse(PlaybackLogLabels.isLoggedOutput(AudioDeviceInfo.TYPE_TELEPHONY, sink = true))
+        assertEquals(
+            "Bluetooth",
+            PlaybackLogLabels.preferredOutput(
+                listOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP),
+            ),
+        )
     }
 }

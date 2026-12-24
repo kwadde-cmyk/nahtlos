@@ -9,6 +9,13 @@ import java.time.Instant
 object PlaybackLogText {
     const val RETENTION_HOURS = 24L
     const val MAX_CHARS = 256_000
+    const val HEARTBEAT_MS = 5_000L
+    const val STALL_AFTER_MS = 8_000L
+    const val MIN_ADVANCE_MS = 750L
+    const val COMPACT_EVERY_WRITES = 40
+
+    private val macAddress = Regex("(?i)\\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\\b")
+    private val url = Regex("(?i)\\b(?:https?|file|content)://\\S+")
 
     fun sourceKind(scheme: String?): String = when (scheme?.lowercase()) {
         "file", "content" -> "lokal"
@@ -49,6 +56,57 @@ object PlaybackLogText {
         } else {
             "${total / 1000} s"
         }
+    }
+
+    /**
+     * true, wenn die Position vorangekommen ist oder klar zurückgesprungen wurde.
+     * Ein Sprung setzt die Stillstandsuhr zurück.
+     */
+    fun positionAdvanced(
+        previousMs: Long,
+        currentMs: Long,
+        minAdvanceMs: Long = MIN_ADVANCE_MS,
+    ): Boolean {
+        if (currentMs + 1_000 < previousMs) return true
+        return currentMs - previousMs >= minAdvanceMs
+    }
+
+    fun stalled(playWhenReady: Boolean, isPlaying: Boolean, stalledForMs: Long): Boolean {
+        if (!playWhenReady && !isPlaying) return false
+        return stalledForMs >= STALL_AFTER_MS
+    }
+
+    fun heartbeatLine(snapshot: String, stalledForMs: Long?, muted: Boolean): String {
+        val stall = if (stalledForMs != null && stalledForMs >= STALL_AFTER_MS) {
+            " Stillstand=${formatElapsed(stalledForMs)}"
+        } else {
+            ""
+        }
+        val mute = if (muted) " stumm=ja" else ""
+        return "Stand $snapshot$stall$mute"
+    }
+
+    fun shortDeviceName(raw: String?): String? {
+        val name = raw?.toString()?.trim().orEmpty()
+        if (name.isEmpty()) return null
+        if (macAddress.containsMatchIn(name)) return null
+        if (name.contains(':') && name.count { it == ':' } >= 4) return null
+        return name.take(32)
+    }
+
+    fun audioRouteLine(change: String, kind: String, name: String?): String {
+        val namePart = shortDeviceName(name)?.let { " Name=$it" }.orEmpty()
+        return "Audioausgabe $change Typ=$kind$namePart"
+    }
+
+    fun safeAudioError(type: String, message: String?): String {
+        val cleaned = message
+            ?.replace(url, "[adresse]")
+            ?.replace(macAddress, "[adresse]")
+            ?.trim()
+            .orEmpty()
+            .take(120)
+        return if (cleaned.isBlank()) type else "$type $cleaned"
     }
 
     /**
