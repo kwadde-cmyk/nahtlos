@@ -11,6 +11,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import de.jenz.nahtlos.core.AppLog
+import de.jenz.nahtlos.core.PlaybackLog
 import de.jenz.nahtlos.playback.PlaybackTuning
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -139,7 +140,12 @@ class PlayerConnection @Inject constructor(
     fun toggle() {
         PlaybackNotice.clear()
         val current = controller ?: return
-        if (current.isPlaying) current.pause() else current.play()
+        if (current.isPlaying) {
+            PlaybackLog.record("App pausiert Stelle=PlayerConnection.toggle ${PlaybackProbe.snapshotOf(current)}")
+            current.pause()
+        } else {
+            current.play()
+        }
     }
 
     fun seekTo(positionMs: Long) {
@@ -179,7 +185,10 @@ class PlayerConnection @Inject constructor(
         if (minutes <= 0) return
         sleepJob = scope.launch {
             delay(minutes * 60_000L)
-            controller?.pause()
+            controller?.let { current ->
+                PlaybackLog.record("App pausiert Stelle=PlayerConnection.Sleep-Timer ${PlaybackProbe.snapshotOf(current)}")
+                current.pause()
+            }
         }
     }
 
@@ -215,6 +224,7 @@ class PlayerConnection @Inject constructor(
         val position = current.currentPosition.coerceAtLeast(0)
         if (pauseAtEnd && duration > 0 && position >= duration - 1_500) {
             pauseAtEnd = false
+            PlaybackLog.record("App pausiert Stelle=PlayerConnection.pauseAtEnd ${PlaybackProbe.snapshotOf(current)}")
             current.pause()
         }
         val failure = current.playerError?.let { it.message ?: "Wiedergabe fehlgeschlagen" }

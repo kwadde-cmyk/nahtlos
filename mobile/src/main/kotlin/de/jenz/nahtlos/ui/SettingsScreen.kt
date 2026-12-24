@@ -54,6 +54,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jenz.nahtlos.core.AppLog
 import de.jenz.nahtlos.core.CrashLog
+import de.jenz.nahtlos.core.PlaybackLog
 import de.jenz.nahtlos.core.Payments
 import de.jenz.nahtlos.core.SettingsUi
 import de.jenz.nahtlos.core.SettingsViewModel
@@ -100,11 +101,13 @@ fun SettingsScreen(
     val context = LocalContext.current
     var crash by remember { mutableStateOf<String?>(null) }
     var diagnose by remember { mutableStateOf<String?>(null) }
+    var playbackLog by remember { mutableStateOf<String?>(null) }
     val remote by viewModel.remoteDiagnose.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         crash = withContext(Dispatchers.IO) { CrashLog.read(context) }
         diagnose = withContext(Dispatchers.IO) { AppLog.read(context) }
+        playbackLog = withContext(Dispatchers.IO) { PlaybackLog.read(context) }
     }
     LaunchedEffect(viewModel) {
         viewModel.notice.collectLatest { message -> snackbar.showSnackbar(message) }
@@ -180,11 +183,13 @@ fun SettingsScreen(
                     4 -> LogsTabContent(
                         diagnose = diagnose,
                         crash = crash,
+                        playbackLog = playbackLog,
                         remote = remote,
                         viewModel = viewModel,
                         onCleared = {
                             diagnose = null
                             crash = null
+                            playbackLog = null
                         },
                     )
                 }
@@ -423,6 +428,7 @@ private fun PlaybackTabContent(
 private fun LogsTabContent(
     diagnose: String?,
     crash: String?,
+    playbackLog: String?,
     remote: String?,
     viewModel: SettingsViewModel,
     onCleared: () -> Unit,
@@ -438,6 +444,10 @@ private fun LogsTabContent(
     val report = listOfNotNull(
         diagnose?.let { "Sync und Wiedergabe\n$it" },
         crash?.let { "Letzter Absturz\n$it" },
+    ).joinToString("\n\n").ifBlank { null }
+    val shareReport = listOfNotNull(
+        report,
+        playbackLog?.let { "Wiedergabe-Protokoll\n$it" },
     ).joinToString("\n\n").ifBlank { null }
     TextButton(onClick = viewModel::pullDiagnose) { Text("Vom Auto holen") }
     remote?.let { text ->
@@ -461,19 +471,41 @@ private fun LogsTabContent(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+    }
+    Text("Wiedergabe-Protokoll", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+    if (playbackLog.isNullOrBlank()) {
+        Text(
+            "Noch nichts protokolliert.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    } else {
+        SelectionContainer {
+            Text(
+                playbackLog,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+    if (shareReport != null) {
         Row {
             TextButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_SUBJECT, "Nahtlos Diagnose")
-                    putExtra(Intent.EXTRA_TEXT, report)
+                    putExtra(Intent.EXTRA_TEXT, shareReport)
                 }
                 context.startActivity(Intent.createChooser(send, "Diagnose teilen"))
             }) { Text("Teilen") }
-            TextButton(onClick = { viewModel.pushDiagnose(report) }) { Text("Auf den Server") }
+            if (report != null) {
+                TextButton(onClick = { viewModel.pushDiagnose(report) }) { Text("Auf den Server") }
+            }
             TextButton(onClick = {
                 AppLog.clear(context)
                 CrashLog.clear(context)
+                PlaybackLog.clear(context)
                 onCleared()
             }) { Text("Löschen") }
         }
