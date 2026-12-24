@@ -27,6 +27,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import de.jenz.nahtlos.core.AppLog
+import de.jenz.nahtlos.core.PlaybackLog
 import de.jenz.nahtlos.core.artwork.ArtworkStore
 import de.jenz.nahtlos.core.Payments
 import de.jenz.nahtlos.core.feed.FeedRepository
@@ -79,6 +80,8 @@ class PodcastMediaLibraryService : MediaLibraryService() {
     private var librarySession: MediaLibrarySession? = null
     private var playbackSync: PlaybackSync? = null
     private var effects: PlaybackEffects? = null
+    private var playbackProbe: PlaybackProbe? = null
+    private var networkWatch: PlaybackNetworkWatch? = null
     private val fallingBack = mutableSetOf<String>()
     private val probed = mutableSetOf<String>()
     private val adoptGate = Mutex()
@@ -108,6 +111,11 @@ class PodcastMediaLibraryService : MediaLibraryService() {
             .setSeekForwardIncrementMs(settings.read().skipForwardSec * 1000L)
             .build()
         player = exo
+        PlaybackLog.install(this)
+        val probe = PlaybackProbe(exo)
+        playbackProbe = probe
+        probe.attach()
+        networkWatch = PlaybackNetworkWatch(this).also { it.start() }
         val fx = PlaybackEffects(exo, settings, feeds, artwork, scope)
         effects = fx
         exo.addListener(object : Player.Listener {
@@ -294,6 +302,7 @@ class PodcastMediaLibraryService : MediaLibraryService() {
                     return@withContext
                 }
                 playbackSync?.suppressPushes()
+                playbackProbe?.noteAppPlayWhenReadyFalse("adoptLatestIfIdle")
                 now.playWhenReady = false
                 now.setMediaItem(item, decision.positionMs.coerceAtLeast(0))
                 now.prepare()
@@ -360,6 +369,7 @@ class PodcastMediaLibraryService : MediaLibraryService() {
             if (exo.isPlaying || exo.mediaItemCount > 0) return@withContext
             playbackSync?.suppressPushes()
             exo.setMediaItem(item, positionMs)
+            playbackProbe?.noteAppPlayWhenReadyFalse("warmContinueListening")
             exo.playWhenReady = false
             exo.prepare()
         }
@@ -387,6 +397,10 @@ class PodcastMediaLibraryService : MediaLibraryService() {
 
     override fun onDestroy() {
         playbackSync?.flushBlocking()
+        networkWatch?.stop()
+        networkWatch = null
+        playbackProbe?.detach()
+        playbackProbe = null
         effects?.release()
         librarySession?.release()
         librarySession = null
@@ -445,6 +459,7 @@ class PodcastMediaLibraryService : MediaLibraryService() {
                 Toast.makeText(this@PodcastMediaLibraryService, text, Toast.LENGTH_LONG).show()
                 val playerNow = player ?: return@withContext
                 if (resolved == null) {
+                    playbackProbe?.noteAppStop("skipUnplayable")
                     playerNow.stop()
                     return@withContext
                 }
@@ -563,6 +578,30 @@ class PodcastMediaLibraryService : MediaLibraryService() {
                 )
                 MediaSession.ConnectionResult.AcceptedResultBuilder(session).build()
             }
+        }
+
+        // Vor dem Player-Wechsel, damit playWhenReady die Session-Quelle noch sieht.
+        @Suppress("DEPRECATION")
+        override fun onPlayerCommandRequest(
+            session: MediaSession,
+            controller: ControllerInfo,
+            playerCommand: Int,
+        ): Int {
+            val exo = player
+            val action = exo?.let { PlaybackLogLabels.playerCommand(playerCommand, it.playWhenReady) }
+            if (action != null) {
+                val notification = controller.connectionHints.getBoolean(
+                    MediaController.KEY_MEDIA_NOTIFICATION_CONTROLLER_FLAG,
+                    false,
+                )
+                val source = PlaybackLogLabels.sessionSource(
+                    packageName = controller.packageName,
+                    ownPackage = packageName,
+                    notification = notification,
+                )
+                playbackProbe?.noteSessionCommand(source, action)
+            }
+            return super.onPlayerCommandRequest(session, controller, playerCommand)
         }
 
         override fun onCustomCommand(

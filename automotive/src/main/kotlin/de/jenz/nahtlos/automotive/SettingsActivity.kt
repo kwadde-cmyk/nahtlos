@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import de.jenz.nahtlos.core.AppLog
 import de.jenz.nahtlos.core.CrashLog
+import de.jenz.nahtlos.core.PlaybackLog
 import de.jenz.nahtlos.core.Payments
 import de.jenz.nahtlos.core.SettingsViewModel
 import de.jenz.nahtlos.core.playback.AutomotiveSetup
@@ -118,6 +119,7 @@ private fun CarSettings(
     val context = LocalContext.current
     var crash by remember { mutableStateOf<String?>(null) }
     var diagnose by remember { mutableStateOf<String?>(null) }
+    var playbackLog by remember { mutableStateOf<String?>(null) }
     val remote by viewModel.remoteDiagnose.collectAsStateWithLifecycle()
     var nav by remember { mutableStateOf(AutoNav.initial(openPairing)) }
     val leave = { MediaCenterExit.open(context) }
@@ -125,6 +127,7 @@ private fun CarSettings(
         viewModel.refresh()
         crash = withContext(Dispatchers.IO) { CrashLog.read(context) }
         diagnose = withContext(Dispatchers.IO) { AppLog.read(context) }
+        playbackLog = withContext(Dispatchers.IO) { PlaybackLog.read(context) }
     }
     LaunchedEffect(viewModel) {
         viewModel.notice.collectLatest { snackbar.showSnackbar(it) }
@@ -223,7 +226,16 @@ private fun CarSettings(
                                 1 -> NostrTab(nostrModel)
                                 2 -> WalletTab(wallet, walletModel, sender, { sender = it }, defaultSats, { defaultSats = it }, budget, { budget = it })
                                 3 -> PlaybackTab(state, viewModel, buffer, { buffer = it }, unmetered, { unmetered = it }, limit, { limit = it }, deleteHours, { deleteHours = it }, horizon, { horizon = it })
-                                4 -> LogsTab(diagnose, crash, viewModel, onDiagnoseCleared = { diagnose = null })
+                                4 -> LogsTab(
+                                    diagnose,
+                                    crash,
+                                    playbackLog,
+                                    viewModel,
+                                    onDiagnoseCleared = {
+                                        diagnose = null
+                                        playbackLog = null
+                                    },
+                                )
                             }
                         }
                     }
@@ -434,6 +446,7 @@ private fun PlaybackTab(
 private fun LogsTab(
     diagnose: String?,
     crash: String?,
+    playbackLog: String?,
     viewModel: de.jenz.nahtlos.core.SettingsViewModel,
     onDiagnoseCleared: () -> Unit,
 ) {
@@ -447,10 +460,19 @@ private fun LogsTab(
             Text(diagnose, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
+    Text("Wiedergabe-Protokoll", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+    if (playbackLog.isNullOrBlank()) {
+        Text("Noch nichts protokolliert.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        SelectionContainer {
+            Text(playbackLog, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
     Row(modifier = Modifier.padding(top = 8.dp)) {
         androidx.compose.material3.TextButton(onClick = { viewModel.pullDiagnose() }) { Text("Vom anderen Gerät holen") }
         androidx.compose.material3.TextButton(onClick = {
             AppLog.clear(context)
+            PlaybackLog.clear(context)
             onDiagnoseCleared()
         }) { Text("Leeren") }
     }

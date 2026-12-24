@@ -18,7 +18,7 @@ Der NWC-Link (`nostr+walletconnect://…`) für Alby Hub oder ein anderes Wallet
 
 ## Diagnose
 
-Absturz- und Diagnose-Texte bleiben auf dem Gerät, bis du sie selbst teilst. Der Wallet-Link steht dort nicht drin.
+Absturz- und Diagnose-Texte bleiben auf dem Gerät, bis du sie selbst teilst. Der Wallet-Link steht dort nicht drin. Das Wiedergabe-Protokoll bleibt ebenfalls auf dem Gerät und geht nicht an den Server.
 
 ## Weitergabe
 
@@ -46,7 +46,7 @@ The NWC link (`nostr+walletconnect://…`) for Alby Hub or another wallet is sto
 
 ## Diagnostics
 
-Crash and diagnostic text stays on the device until you choose to share it. The wallet link is not included.
+Crash and diagnostic text stays on the device until you choose to share it. The wallet link is not included. The playback protocol also stays on the device and is not sent to the server.
 
 ## Sharing
 
