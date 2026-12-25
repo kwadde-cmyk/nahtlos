@@ -213,7 +213,7 @@ private fun NowPlaying(
         val something = playback.title.isNotBlank() || !playback.episodeKey.isNullOrBlank()
         val screenWidth = maxWidth
         val screenHeight = maxHeight
-        val coverEdge = minOf(screenWidth * AutoDrive.COVER_WIDTH_FRACTION, screenHeight * 0.38f)
+        val coverEdge = AutoDrive.portraitCoverEdgeDp(screenWidth.value.toInt(), screenHeight.value.toInt()).dp
         val showLike = nostrUi.loggedIn && !episodeGuid.isNullOrBlank()
         val showZap = showLike && Payments.enabled && !zapAddress.isNullOrBlank()
         val onMenuTap: (CarMenu) -> Unit = { tapped ->

@@ -90,6 +90,29 @@ class SkipTransportTest {
         exo.release()
     }
 
+    @Test
+    fun endedStateStaysBufferingWhileTheNextEpisodeIsHeld() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val exo = ExoPlayer.Builder(context).build()
+        val recording = RecordingPlayer(exo)
+        recording.setPlayWhenReady(true)
+        val transport = SkipTransport(recording) { 15_000 }
+        transport.holdEndedForAdvance = true
+        var seen = -1
+        transport.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                seen = playbackState
+            }
+        })
+        recording.fireEnded()
+        assertEquals(Player.STATE_BUFFERING, seen)
+        assertEquals(Player.STATE_BUFFERING, transport.playbackState)
+        transport.holdEndedForAdvance = false
+        recording.ended = true
+        assertEquals(Player.STATE_ENDED, transport.playbackState)
+        exo.release()
+    }
+
     private class RecordingPlayer(inner: Player) : ForwardingPlayer(inner) {
         var sought: Long = -1
         private val listeners = mutableListOf<Player.Listener>()
@@ -97,6 +120,15 @@ class SkipTransportTest {
         override fun getCurrentPosition(): Long = 120_000
 
         override fun getDuration(): Long = 600_000
+
+        var ended = false
+        private var ready = false
+        override fun getPlayWhenReady(): Boolean = ready
+        override fun setPlayWhenReady(playWhenReady: Boolean) {
+            ready = playWhenReady
+        }
+
+        override fun getPlaybackState(): Int = if (ended) Player.STATE_ENDED else Player.STATE_READY
 
         override fun seekTo(positionMs: Long) {
             sought = positionMs
@@ -117,6 +149,13 @@ class SkipTransportTest {
                 listener.onIsPlayingChanged(true)
                 listener.onMediaItemTransition(item, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
                 listener.onAvailableCommandsChanged(commands)
+            }
+        }
+
+        fun fireEnded() {
+            ended = true
+            listeners.forEach { listener ->
+                listener.onPlaybackStateChanged(Player.STATE_ENDED)
             }
         }
     }

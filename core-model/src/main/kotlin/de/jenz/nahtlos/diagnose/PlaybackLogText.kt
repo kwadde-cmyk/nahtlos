@@ -8,7 +8,8 @@ import java.time.Instant
  */
 object PlaybackLogText {
     const val RETENTION_HOURS = 24L
-    const val MAX_CHARS = 256_000
+    const val MAX_CHARS = 48_000
+    const val MAX_LINES = 450
     const val HEARTBEAT_MS = 5_000L
     const val STALL_AFTER_MS = 8_000L
     const val MIN_ADVANCE_MS = 750L
@@ -148,6 +149,53 @@ object PlaybackLogText {
         val newline = sliced.indexOf('\n')
         return if (newline >= 0 && newline < sliced.lastIndex) sliced.substring(newline + 1) else sliced
     }
+
+    fun isStandLine(line: String): Boolean {
+        val body = lineBody(line)
+        return body.startsWith("Stand ")
+    }
+
+    fun lineBody(line: String): String {
+        val space = line.indexOf(' ')
+        return if (space in 1 until line.lastIndex) line.substring(space + 1) else line
+    }
+
+    /** Aufeinanderfolgende gleiche Meldungen behalten nur die letzte Zeile. */
+    fun collapseRepeats(text: String): String {
+        if (text.isBlank()) return ""
+        val kept = mutableListOf<String>()
+        for (line in text.lines()) {
+            if (line.isBlank()) continue
+            val body = lineBody(line)
+            val previous = kept.lastOrNull()
+            if (previous != null && lineBody(previous) == body) {
+                kept[kept.lastIndex] = line
+            } else {
+                kept += line
+            }
+        }
+        return if (kept.isEmpty()) "" else kept.joinToString("\n", postfix = "\n")
+    }
+
+    /**
+     * Ringpuffer: zuerst alte Stand-Zeilen streichen, wichtige Ereignisse
+     * (Folgenwechsel, Underrun, Pause) bleiben länger erhalten.
+     */
+    fun limitLines(text: String, maxLines: Int = MAX_LINES): String {
+        if (text.isBlank()) return ""
+        val lines = text.lines().filter { it.isNotBlank() }.toMutableList()
+        if (lines.size <= maxLines) {
+            return lines.joinToString("\n", postfix = "\n")
+        }
+        while (lines.size > maxLines) {
+            val standIdx = lines.indexOfFirst(::isStandLine)
+            if (standIdx >= 0) lines.removeAt(standIdx) else lines.removeAt(0)
+        }
+        return lines.joinToString("\n", postfix = "\n")
+    }
+
+    fun compact(text: String, maxChars: Int = MAX_CHARS, maxLines: Int = MAX_LINES): String =
+        cap(limitLines(collapseRepeats(text), maxLines), maxChars)
 
     fun tryParseTimestamp(line: String): Instant? {
         val space = line.indexOf(' ')

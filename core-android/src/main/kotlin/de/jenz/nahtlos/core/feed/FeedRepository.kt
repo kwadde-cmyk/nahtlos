@@ -291,6 +291,10 @@ class FeedRepository @Inject constructor(
                 }
             }
             runCatching { artwork.ensure(podcast.imageUrl) }
+            episodes.mapNotNull { it.imageUrl?.takeIf { url -> url.isNotBlank() && url != podcast.imageUrl } }
+                .distinct()
+                .take(12)
+                .forEach { url -> runCatching { artwork.ensure(url) } }
             return podcast
         } catch (timeout: TimeoutCancellationException) {
             existing?.let { markFailed(it.id, "Zeitüberschreitung") }

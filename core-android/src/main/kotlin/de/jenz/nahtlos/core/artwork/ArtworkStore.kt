@@ -29,8 +29,20 @@ class ArtworkStore @Inject constructor(
         return Uri.parse("content://${context.packageName}.artwork/img/${file.name}")
     }
 
+    fun isCached(url: String?): Boolean = contentUri(url) != null
+
     /** Prefer the local content URI so AAOS does not download the cover again. */
-    fun uriForBrowser(url: String?): Uri? = contentUri(url) ?: url?.let(Uri::parse)
+    fun uriForBrowser(url: String?): Uri? = uriForBrowser(url, fallbackUrl = null)
+
+    /**
+     * AAOS-Listen: gecachtes Folgenbild, sonst gecachtes Podcast-Cover,
+     * sonst die Podcast-URL vor einer noch nicht geladenen Folgen-URL.
+     */
+    fun uriForBrowser(episodeUrl: String?, fallbackUrl: String?): Uri? {
+        val chosen = de.jenz.nahtlos.artwork.ArtworkPick.browserUrl(episodeUrl, fallbackUrl, ::isCached)
+            ?: return null
+        return contentUri(chosen) ?: chosen.takeIf { it.isNotBlank() }?.let(Uri::parse)
+    }
 
     suspend fun ensure(url: String?) {
         if (url.isNullOrBlank() || !url.startsWith("http")) return

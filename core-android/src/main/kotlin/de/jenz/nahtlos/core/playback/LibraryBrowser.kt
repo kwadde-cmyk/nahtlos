@@ -66,6 +66,7 @@ class LibraryBrowser @Inject constructor(
             val podcastId = LibraryIds.podcastId(parentId) ?: return emptyList()
             feeds.ensureFresh(podcastId)
             val podcast = db.podcasts().get(podcastId) ?: return emptyList()
+            artwork.ensure(podcast.imageUrl)
             val episodes = db.episodes().forPodcast(podcastId)
             if (episodes.isEmpty()) {
                 listOf(note("empty:$podcastId", "Keine Episoden", podcast.title))
@@ -85,6 +86,7 @@ class LibraryBrowser @Inject constructor(
         val needle = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         return db.episodes().search(needle, 30).map { episode ->
             val podcast = db.podcasts().get(episode.podcastId)
+            artwork.ensure(podcast?.imageUrl)
             episodeItem(episode, podcast, playable = true)
         }
     }
@@ -94,24 +96,14 @@ class LibraryBrowser @Inject constructor(
         val episode = db.episodes().get(mediaId)
         if (episode != null) {
             val podcast = db.podcasts().get(episode.podcastId)
+            artwork.ensure(podcast?.imageUrl)
+            if (!episode.imageUrl.isNullOrBlank() && episode.imageUrl != podcast?.imageUrl) {
+                artwork.ensure(episode.imageUrl)
+            }
             return episodeItem(episode, podcast, playable = true)
         }
         val entry = playlists.current().entry(mediaId) ?: return null
-        val remote = playbackRemote(entry.episodeKey, entry.enclosureUrl)
-        return MediaItem.Builder()
-            .setMediaId(entry.episodeKey)
-            .setUri(localOrRemote(entry.episodeKey, remote))
-            .apply { AudioSource.mediaMime(null, remote)?.let { setMimeType(it) } }
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(entry.title.ifBlank { "Folge" })
-                    .setArtist(entry.podcastTitle)
-                    .setIsPlayable(true)
-                    .setIsBrowsable(false)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
-                    .build(),
-            )
-            .build()
+        return playlistEntryItem(entry)
     }
 
     private suspend fun playlistItems(): List<MediaItem> {
@@ -120,23 +112,7 @@ class LibraryBrowser @Inject constructor(
             return listOf(note("empty-playlist", "Keine Playlist", "Am Telefon ein Datum wählen."))
         }
         val built = items.mapNotNull { entry ->
-            runCatching {
-                val remote = playbackRemote(entry.episodeKey, entry.enclosureUrl)
-                MediaItem.Builder()
-                    .setMediaId(entry.episodeKey)
-                    .setUri(localOrRemote(entry.episodeKey, remote))
-                    .apply { AudioSource.mediaMime(null, remote)?.let { setMimeType(it) } }
-                    .setMediaMetadata(
-                        MediaMetadata.Builder()
-                            .setTitle(entry.title.ifBlank { "Folge" })
-                            .setArtist(entry.podcastTitle)
-                            .setIsPlayable(true)
-                            .setIsBrowsable(false)
-                            .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
-                            .build(),
-                    )
-                    .build()
-            }.getOrElse { error ->
+            runCatching { playlistEntryItem(entry) }.getOrElse { error ->
                 de.jenz.nahtlos.core.AppLog.record(
                     "Bibliothek",
                     "Playlist-Eintrag ${entry.episodeKey} nicht anzeigbar: ${error.javaClass.simpleName}",
@@ -186,6 +162,10 @@ class LibraryBrowser @Inject constructor(
         for (row in progress) {
             val episode = db.episodes().get(row.episodeKey) ?: continue
             val podcast = db.podcasts().get(episode.podcastId)
+            artwork.ensure(podcast?.imageUrl)
+            if (!episode.imageUrl.isNullOrBlank() && episode.imageUrl != podcast?.imageUrl) {
+                artwork.ensure(episode.imageUrl)
+            }
             val subtitle = podcast?.title?.let { title ->
                 "${formatClock(row.positionMs)} · $title"
             } ?: formatClock(row.positionMs)
@@ -206,12 +186,13 @@ class LibraryBrowser @Inject constructor(
             )
         }
         return podcasts.map { podcast ->
+            artwork.ensure(podcast.imageUrl)
             folder(
                 id = LibraryIds.podcast(podcast.id),
                 title = podcast.title,
                 mediaType = MediaMetadata.MEDIA_TYPE_PODCAST,
                 subtitle = podcast.author,
-                artwork = artwork.uriForBrowser(podcast.imageUrl)?.toString(),
+                artwork = artwork.uriForBrowser(podcast.imageUrl, podcast.imageUrl)?.toString(),
             )
         }
     }
@@ -249,9 +230,38 @@ class LibraryBrowser @Inject constructor(
             .setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
             .setDurationMs(episode.durationMs)
-        val art = artwork.uriForBrowser(episode.imageUrl ?: podcast?.imageUrl)
+        val art = artwork.uriForBrowser(episode.imageUrl, podcast?.imageUrl)
         if (art != null) metadata.setArtworkUri(art)
         return builder.setMediaMetadata(metadata.build()).build()
+    }
+
+    private suspend fun playlistEntryItem(entry: de.jenz.nahtlos.playlist.PlaylistEntry): MediaItem {
+        val episode = db.episodes().get(entry.episodeKey)
+        if (episode != null) {
+            val podcast = db.podcasts().get(episode.podcastId)
+            artwork.ensure(podcast?.imageUrl)
+            if (!episode.imageUrl.isNullOrBlank() && episode.imageUrl != podcast?.imageUrl) {
+                artwork.ensure(episode.imageUrl)
+            }
+            return episodeItem(episode, podcast, playable = true)
+        }
+        val remote = playbackRemote(entry.episodeKey, entry.enclosureUrl)
+        val podcast = db.podcasts().all().firstOrNull { it.title == entry.podcastTitle }
+        artwork.ensure(podcast?.imageUrl)
+        val metadata = MediaMetadata.Builder()
+            .setTitle(entry.title.ifBlank { "Folge" })
+            .setArtist(entry.podcastTitle)
+            .setIsPlayable(true)
+            .setIsBrowsable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
+        val art = artwork.uriForBrowser(podcast?.imageUrl, podcast?.imageUrl)
+        if (art != null) metadata.setArtworkUri(art)
+        return MediaItem.Builder()
+            .setMediaId(entry.episodeKey)
+            .setUri(localOrRemote(entry.episodeKey, remote))
+            .apply { AudioSource.mediaMime(null, remote)?.let { setMimeType(it) } }
+            .setMediaMetadata(metadata.build())
+            .build()
     }
 
     private fun folder(

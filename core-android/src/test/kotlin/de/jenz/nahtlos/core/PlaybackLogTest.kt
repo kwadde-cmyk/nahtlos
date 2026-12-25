@@ -71,7 +71,7 @@ class PlaybackLogTest {
         assertTrue(playback!!.contains("Stand Position=0:00"))
         assertTrue(playback.contains("Stand Position=0:44"))
         val file = context.filesDir.resolve("playback-log.txt")
-        assertTrue(file.length() <= 256_000)
+        assertTrue(file.length() <= 48_000)
         PlaybackLog.clear(context)
     }
 }
