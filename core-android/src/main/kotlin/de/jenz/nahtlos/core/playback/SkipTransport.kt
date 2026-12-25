@@ -22,6 +22,28 @@ class SkipTransport(
 ) : ForwardingPlayer(inner) {
     private val listeners = IdentityHashMap<Player.Listener, Player.Listener>()
 
+    /**
+     * Während der automatische Folgenwechsel die nächste Datei lädt, bleibt playWhenReady wahr.
+     * Media3 nimmt den Dienst bei [Player.STATE_ENDED] aus dem Vordergrund. Dann friert Android
+     * den Prozess nach wenigen Sekunden ein. Solange der Wechsel läuft, gilt der Zustand als Puffern.
+     */
+    @Volatile
+    var holdEndedForAdvance: Boolean = false
+
+    override fun getPlaybackState(): Int = mappedState(super.getPlaybackState())
+
+    /** Media3 erneut den sichtbaren Zustand lesen lassen, nachdem [holdEndedForAdvance] fällt. */
+    fun refreshMappedState() {
+        val state = playbackState
+        listeners.keys.forEach { listener -> listener.onPlaybackStateChanged(state) }
+    }
+
+    private fun mappedState(state: Int): Int {
+        if (state != Player.STATE_ENDED || !playWhenReady) return state
+        if (holdEndedForAdvance || hasNextMediaItem()) return Player.STATE_BUFFERING
+        return state
+    }
+
     override fun seekToNext() = skip(forward = true)
 
     override fun seekToNextMediaItem() = skip(forward = true)
@@ -57,6 +79,10 @@ class SkipTransport(
                 "toString" -> "SkipTransportListener"
                 "onAvailableCommandsChanged" -> {
                     listener.onAvailableCommandsChanged(withTransport(args!![0] as Player.Commands))
+                    null
+                }
+                "onPlaybackStateChanged" -> {
+                    listener.onPlaybackStateChanged(mappedState(args!![0] as Int))
                     null
                 }
                 else -> if (args == null) method.invoke(listener) else method.invoke(listener, *args)

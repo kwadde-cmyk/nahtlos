@@ -95,4 +95,36 @@ class PlaybackLogTextTest {
         assertFalse(error.contains("AA:BB:CC"))
         assertTrue(error.contains("WriteException"))
     }
+
+    @Test
+    fun compactKeepsEpisodeChangesAndDropsRepeatedStandLines() {
+        val text = buildString {
+            append("2026-12-25T11:31:53Z Folgenwechsel Grund=Playlist geändert\n")
+            repeat(500) { index ->
+                append("2026-12-25T11:32:${(index % 60).toString().padStart(2, '0')}Z Stand Position=0:$index spielt=ja\n")
+            }
+            append("2026-12-25T11:32:26Z AudioTrack-Underrun seitSchreiben=23028 ms\n")
+            append("2026-12-25T11:32:29Z App pausiert Stelle=PlayerConnection.toggle\n")
+        }
+        val compact = PlaybackLogText.compact(text, maxChars = 48_000, maxLines = 80)
+        val lines = compact.lines().filter { it.isNotBlank() }
+        assertTrue(lines.size <= 80)
+        assertTrue(compact.contains("Folgenwechsel"))
+        assertTrue(compact.contains("AudioTrack-Underrun"))
+        assertTrue(compact.contains("App pausiert"))
+        assertTrue(compact.length <= 48_000)
+    }
+
+    @Test
+    fun collapseKeepsTheLatestOfRepeatedRouteLines() {
+        val text = """
+            2026-12-25T11:35:10Z Audioausgabe verbunden Typ=Bluetooth Name=BT-01
+            2026-12-25T11:35:11Z Audioausgabe verbunden Typ=Bluetooth Name=BT-01
+            2026-12-25T11:35:12Z Stand Position=0:18 spielt=nein
+        """.trimIndent() + "\n"
+        val collapsed = PlaybackLogText.collapseRepeats(text)
+        assertEquals(1, collapsed.lines().count { it.contains("Audioausgabe verbunden") })
+        assertTrue(collapsed.contains("11:35:11Z"))
+        assertTrue(collapsed.contains("Stand Position=0:18"))
+    }
 }

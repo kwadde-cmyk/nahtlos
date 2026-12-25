@@ -160,6 +160,9 @@ class PlaylistRepository @Inject constructor(
         return next
     }
 
+    suspend fun nextKeyAfter(episodeKey: String): String? =
+        PlaylistEditor.nextAfter(current().items, episodeKey)?.episodeKey
+
     suspend fun dropRemotelyFinished() {
         val finished = db.progress().all()
             .filter { it.status == ProgressStatus.COMPLETED.name }

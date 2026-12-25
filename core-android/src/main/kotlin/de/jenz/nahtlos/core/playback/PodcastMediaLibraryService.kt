@@ -87,6 +87,8 @@ class PodcastMediaLibraryService : MediaLibraryService() {
     private val probed = mutableSetOf<String>()
     private val adoptGate = Mutex()
     private var playerLaunch: PendingIntent? = null
+    private var transport: SkipTransport? = null
+    private var lastMediaId: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -107,7 +109,7 @@ class PodcastMediaLibraryService : MediaLibraryService() {
                 /* handleAudioFocus = */ true,
             )
             .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .setSeekBackIncrementMs(settings.read().skipBackSec * 1000L)
             .setSeekForwardIncrementMs(settings.read().skipForwardSec * 1000L)
             .build()
@@ -125,9 +127,33 @@ class PodcastMediaLibraryService : MediaLibraryService() {
                 if (isPlaying) publishSessionExtras()
             }
 
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED && exo.playWhenReady) {
+                    transport?.holdEndedForAdvance = true
+                } else if (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING) {
+                    transport?.holdEndedForAdvance = false
+                }
+            }
+
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                val previous = lastMediaId
                 currentMediaId = mediaItem?.mediaId
+                lastMediaId = mediaItem?.mediaId
                 fx.applyForCurrentItem()
+                transport?.holdEndedForAdvance = false
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                    !previous.isNullOrBlank() &&
+                    previous != mediaItem?.mediaId
+                ) {
+                    scope.launch {
+                        runCatching { playlists.onEpisodeFinished(previous) }
+                        downloads.enqueue()
+                    }
+                }
+                scope.launch {
+                    maybeSeekResume(mediaItem?.mediaId)
+                    queueNextEpisode()
+                }
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -209,7 +235,25 @@ class PodcastMediaLibraryService : MediaLibraryService() {
             sync = sync,
             scope = scope,
             onEpisodeEnded = { episodeKey ->
+                transport?.holdEndedForAdvance = true
                 scope.launch {
+                    val alreadyQueued = withContext(Dispatchers.Main) {
+                        val exoNow = player
+                        exoNow != null && exoNow.hasNextMediaItem()
+                    }
+                    if (alreadyQueued) {
+                        withContext(Dispatchers.Main) {
+                            val current = player ?: return@withContext
+                            if (current.playbackState == Player.STATE_ENDED && current.hasNextMediaItem()) {
+                                playbackSync?.suppressPushes()
+                                current.seekToNextMediaItem()
+                                current.playWhenReady = true
+                                current.play()
+                            }
+                        }
+                        downloads.enqueue()
+                        return@launch
+                    }
                     val next = runCatching { playlists.onEpisodeFinished(episodeKey) }.getOrNull()
                     if (next != null) {
                         val item = browser.resolvePlayable(next)
@@ -235,7 +279,11 @@ class PodcastMediaLibraryService : MediaLibraryService() {
                                 }
                                 current.addListener(listener)
                             }
+                        } else {
+                            releaseEndedHold()
                         }
+                    } else {
+                        releaseEndedHold()
                     }
                     downloads.enqueue()
                 }
@@ -246,7 +294,9 @@ class PodcastMediaLibraryService : MediaLibraryService() {
         syncer.start()
         val sessionActivity = sessionActivityIntent()
         if (librarySession == null) {
-            librarySession = MediaLibrarySession.Builder(this, skipTransport(exo), LibraryCallback())
+            val wrapped = skipTransport(exo)
+            transport = wrapped
+            librarySession = MediaLibrarySession.Builder(this, wrapped, LibraryCallback())
                 .setId("nahtlos")
                 .setSessionActivity(sessionActivity)
                 .setExtras(AutomotiveSession.extras(SERVICE_CLASS))
@@ -408,6 +458,7 @@ class PodcastMediaLibraryService : MediaLibraryService() {
         effects?.release()
         librarySession?.release()
         librarySession = null
+        transport = null
         player?.release()
         player = null
         scope.cancel()
@@ -770,6 +821,66 @@ class PodcastMediaLibraryService : MediaLibraryService() {
         if (from >= items.size) return emptyList()
         val to = minOf(items.size.toLong(), from + pageSize.toLong()).toInt()
         return items.subList(from.toInt(), to)
+    }
+
+    private suspend fun maybeSeekResume(episodeKey: String?) {
+        if (episodeKey.isNullOrBlank() || LibraryIds.isFolder(episodeKey)) return
+        val position = runCatching { sync.localPosition(episodeKey) }.getOrDefault(0L)
+        if (position < 1_500) return
+        withContext(Dispatchers.Main) {
+            val current = player ?: return@withContext
+            if (current.currentMediaItem?.mediaId != episodeKey) return@withContext
+            if (current.currentPosition >= 1_500) return@withContext
+            playbackSync?.suppressPushes()
+            current.seekTo(position)
+        }
+    }
+
+    private suspend fun queueNextEpisode() {
+        val currentKey = withContext(Dispatchers.Main) {
+            player?.currentMediaItem?.mediaId
+        } ?: return
+        if (LibraryIds.isFolder(currentKey)) return
+        val nextKey = withContext(Dispatchers.IO) {
+            runCatching { playlists.nextKeyAfter(currentKey) }.getOrNull()
+        }
+        if (nextKey.isNullOrBlank()) {
+            withContext(Dispatchers.Main) { trimFollowingItems() }
+            return
+        }
+        val alreadyQueued = withContext(Dispatchers.Main) {
+            val exo = player ?: return@withContext false
+            val index = exo.currentMediaItemIndex
+            exo.mediaItemCount > index + 1 && exo.getMediaItemAt(index + 1).mediaId == nextKey
+        }
+        if (alreadyQueued) return
+        val item = withContext(Dispatchers.IO) {
+            runCatching { browser.resolvePlayable(nextKey) }.getOrNull()
+        } ?: return
+        withContext(Dispatchers.Main) {
+            val exo = player ?: return@withContext
+            if (exo.currentMediaItem?.mediaId != currentKey) return@withContext
+            val index = exo.currentMediaItemIndex.coerceAtLeast(0)
+            while (exo.mediaItemCount > index + 1) {
+                exo.removeMediaItem(index + 1)
+            }
+            exo.addMediaItem(item)
+        }
+    }
+
+    private fun trimFollowingItems() {
+        val exo = player ?: return
+        val index = exo.currentMediaItemIndex.coerceAtLeast(0)
+        while (exo.mediaItemCount > index + 1) {
+            exo.removeMediaItem(index + 1)
+        }
+    }
+
+    private suspend fun releaseEndedHold() {
+        withContext(Dispatchers.Main) {
+            transport?.holdEndedForAdvance = false
+            transport?.refreshMappedState()
+        }
     }
 
     private fun skipTransport(player: Player) = SkipTransport(player) { forward ->

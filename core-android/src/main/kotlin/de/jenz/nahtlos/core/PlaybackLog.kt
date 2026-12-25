@@ -10,8 +10,8 @@ import java.time.temporal.ChronoUnit
  * Wiedergabe-Protokoll der letzten 24 Stunden im app-privaten Speicher.
  * Getrennt von [AppLog], das nur 5 Minuten behält. Geht nicht an den Server.
  *
- * Neue Zeilen werden angehängt. Aufräumen und Kürzen laufen nur gelegentlich,
- * damit periodische Stand-Zeilen die Wiedergabe nicht belasten.
+ * Neue Zeilen werden angehängt. Aufräumen, Wiederholungen und das Zeilenlimit
+ * laufen nur gelegentlich, damit periodische Stand-Zeilen die Wiedergabe nicht belasten.
  */
 object PlaybackLog {
     private const val FILE_NAME = "playback-log.txt"
@@ -49,7 +49,7 @@ object PlaybackLog {
         if (kept.isBlank()) return null
         return kept.lineSequence()
             .joinToString("\n") { DiagnoseText.scrub(it) }
-            .let(PlaybackLogText::cap)
+            .let(PlaybackLogText::compact)
             .ifBlank { null }
     }
 
@@ -64,7 +64,7 @@ object PlaybackLog {
         val previous = if (file.isFile) file.readText() else ""
         val cutoff = Instant.now().minus(PlaybackLogText.RETENTION_HOURS, ChronoUnit.HOURS)
         val kept = PlaybackLogText.keepRecent(previous, cutoff)
-        file.writeText(PlaybackLogText.cap(kept))
+        file.writeText(PlaybackLogText.compact(kept))
         writesSinceCompact = 0
     }
 }

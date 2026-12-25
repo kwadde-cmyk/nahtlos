@@ -463,22 +463,6 @@ private fun LogsTab(
 ) {
     val context = LocalContext.current
     Text("Logs", style = MaterialTheme.typography.headlineSmall)
-    Text("Diagnose", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-    if (diagnose.isNullOrBlank()) {
-        Text("Noch nichts protokolliert.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    } else {
-        SelectionContainer {
-            Text(diagnose, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-        }
-    }
-    Text("Wiedergabe-Protokoll", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-    if (playbackLog.isNullOrBlank()) {
-        Text("Noch nichts protokolliert.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    } else {
-        SelectionContainer {
-            Text(playbackLog, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-        }
-    }
     Row(
         modifier = Modifier.padding(top = 8.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
@@ -494,6 +478,22 @@ private fun LogsTab(
                 onDiagnoseCleared()
             },
         )
+    }
+    Text("Diagnose", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+    if (diagnose.isNullOrBlank()) {
+        Text("Noch nichts protokolliert.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        SelectionContainer {
+            Text(diagnose, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+    Text("Wiedergabe-Protokoll", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+    if (playbackLog.isNullOrBlank()) {
+        Text("Noch nichts protokolliert.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        SelectionContainer {
+            Text(playbackLog, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        }
     }
     Text("Letzter Absturz", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
     if (crash.isNullOrBlank()) {

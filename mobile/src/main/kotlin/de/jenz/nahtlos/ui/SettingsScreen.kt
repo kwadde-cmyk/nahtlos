@@ -424,6 +424,7 @@ private fun PlaybackTabContent(
     ) { Text("Wiedergabe speichern") }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LogsTabContent(
     diagnose: String?,
@@ -435,12 +436,6 @@ private fun LogsTabContent(
 ) {
     val context = LocalContext.current
     Text("Logs", style = MaterialTheme.typography.headlineSmall)
-    Text("Diagnose", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-    Text(
-        "Sync- und Wiedergabefehler stehen hier, auch ohne Logcat. Ein 404 auf /v1/playlist heißt: der Server auf dem Pi ist älter als die Playlist-Schnittstelle und sollte aktualisiert werden. Der Stand mit Gerätekopplung hat die Schnittstelle schon.",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyMedium,
-    )
     val report = listOfNotNull(
         diagnose?.let { "Sync und Wiedergabe\n$it" },
         crash?.let { "Letzter Absturz\n$it" },
@@ -449,7 +444,48 @@ private fun LogsTabContent(
         report,
         playbackLog?.let { "Wiedergabe-Protokoll\n$it" },
     ).joinToString("\n\n").ifBlank { null }
-    TextButton(onClick = viewModel::pullDiagnose) { Text("Vom Auto holen") }
+    FlowRow(
+        modifier = Modifier.padding(top = 8.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+    ) {
+        TextButton(
+            onClick = {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Nahtlos Diagnose")
+                    putExtra(Intent.EXTRA_TEXT, shareReport ?: playbackLog.orEmpty())
+                }
+                context.startActivity(Intent.createChooser(send, "Diagnose teilen"))
+            },
+            enabled = shareReport != null,
+        ) { Text("Teilen") }
+        TextButton(
+            onClick = {
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Nahtlos Diagnose", shareReport ?: playbackLog.orEmpty()))
+            },
+            enabled = shareReport != null,
+        ) { Text("Kopieren") }
+        TextButton(onClick = viewModel::pullDiagnose) { Text("Vom Auto holen") }
+        if (report != null) {
+            TextButton(onClick = { viewModel.pushDiagnose(report) }) { Text("Auf den Server") }
+        }
+        TextButton(
+            onClick = {
+                AppLog.clear(context)
+                CrashLog.clear(context)
+                PlaybackLog.clear(context)
+                onCleared()
+            },
+            enabled = shareReport != null,
+        ) { Text("Löschen") }
+    }
+    Text("Diagnose", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+    Text(
+        "Sync- und Wiedergabefehler stehen hier, auch ohne Logcat. Ein 404 auf /v1/playlist heißt: der Server auf dem Pi ist älter als die Playlist-Schnittstelle und sollte aktualisiert werden. Der Stand mit Gerätekopplung hat die Schnittstelle schon.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
     remote?.let { text ->
         Text("Vom Server", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
         SelectionContainer {
@@ -487,27 +523,6 @@ private fun LogsTabContent(
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp),
             )
-        }
-    }
-    if (shareReport != null) {
-        Row {
-            TextButton(onClick = {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "Nahtlos Diagnose")
-                    putExtra(Intent.EXTRA_TEXT, shareReport)
-                }
-                context.startActivity(Intent.createChooser(send, "Diagnose teilen"))
-            }) { Text("Teilen") }
-            if (report != null) {
-                TextButton(onClick = { viewModel.pushDiagnose(report) }) { Text("Auf den Server") }
-            }
-            TextButton(onClick = {
-                AppLog.clear(context)
-                CrashLog.clear(context)
-                PlaybackLog.clear(context)
-                onCleared()
-            }) { Text("Löschen") }
         }
     }
 }

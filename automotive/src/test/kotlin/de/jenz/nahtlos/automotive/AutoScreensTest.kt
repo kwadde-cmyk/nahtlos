@@ -64,6 +64,10 @@ class AutoScreensTest {
         assertTrue(AutoDrive.CHROME_WITHOUT_COVER_DP + cover <= portrait)
         assertEquals(AutoDrive.COVER_PARKED_DP, AutoDrive.coverEdgeDp(1100, driving = false))
         assertEquals(341, AutoDrive.coverHalfWidthDp(portrait))
+        assertEquals(341, AutoDrive.portraitCoverEdgeDp(portrait, 1100))
+        assertTrue(AutoDrive.portraitCoverEdgeDp(portrait, 500) < AutoDrive.coverHalfWidthDp(portrait))
+        assertEquals(341, AutoDrive.portraitCoverEdgeDp(portrait, 800))
+        assertTrue(AutoDrive.portraitCoverEdgeDp(portrait, 800) > (800 * 0.38f).toInt())
         val transportRow = portrait - 32 - AutoDrive.coverHalfWidthDp(portrait) - 12
         val transport = AutoDrive.transportButtonWidthDp(transportRow)
         assertTrue(transport * AutoDrive.TRANSPORT_COUNT + AutoDrive.TRANSPORT_GAP_DP * 2 <= transportRow)

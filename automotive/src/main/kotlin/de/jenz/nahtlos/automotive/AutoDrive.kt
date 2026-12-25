@@ -49,6 +49,18 @@ object AutoDrive {
         return (screenWidthDp * COVER_WIDTH_FRACTION).toInt().coerceAtLeast(1)
     }
 
+    /**
+     * Hochformat: Cover möglichst über die halbe Breite.
+     * Die Höhe bleibt so, dass Titel, Transport, Scrollbereich und die 78-dp-Menütasten Platz behalten.
+     */
+    fun portraitCoverEdgeDp(screenWidthDp: Int, screenHeightDp: Int): Int {
+        val half = coverHalfWidthDp(screenWidthDp)
+        if (screenHeightDp <= 0) return half
+        val reserved = 56 + 28 + 18 + 12 + MENU_CARD_HEIGHT_DP + 24 + 96
+        val byHeight = (screenHeightDp - reserved).coerceAtLeast(COVER_MIN_DP)
+        return minOf(half, byHeight)
+    }
+
     /** Breite einer Transport-Taste, damit Skip / Play / Skip in der Restspalte ohne Scrollen sitzen. */
     fun transportButtonWidthDp(rowDp: Int, count: Int = TRANSPORT_COUNT, gapDp: Int = TRANSPORT_GAP_DP): Int {
         if (count <= 0 || rowDp <= 0) return MIN_TOUCH_DP
