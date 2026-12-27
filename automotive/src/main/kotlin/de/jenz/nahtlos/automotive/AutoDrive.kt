@@ -72,8 +72,16 @@ object AutoDrive {
     fun transportButtonHeightDp(buttonWidthDp: Int): Int =
         buttonWidthDp.coerceIn(MIN_TOUCH_DP, BUTTON_HEIGHT_DP)
 
-    /** Querformat, sobald die verfügbare Fläche breiter als hoch ist. */
-    fun landscapeLayout(widthDp: Float, heightDp: Float): Boolean = widthDp > heightDp
+    /**
+     * Querformat erst, wenn die App-Fläche klar breiter als hoch ist.
+     * Hochformat-AAOS wie der Volvo XC90 bleibt nach Statusleiste, Dock und Klimaleiste
+     * oft quadratisch oder nur leicht breiter (etwa 1,05–1,15:1) und braucht das Hochformat-Layout.
+     * Echte Querdisplays liegen bei 16:9 oder breiter. Die Schwelle liegt dazwischen.
+     */
+    const val LANDSCAPE_MIN_ASPECT = 1.4f
+
+    fun landscapeLayout(widthDp: Float, heightDp: Float): Boolean =
+        heightDp > 0f && widthDp >= heightDp * LANDSCAPE_MIN_ASPECT
 
     /**
      * Sichtbares Menü: im Querformat Shownotes, solange noch nichts gewählt ist.

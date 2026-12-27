@@ -197,6 +197,7 @@ private fun NowPlaying(
         boosts.refresh()
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Page)) {
+        // Die Restfläche nach Statusleiste, Dock und Klimaleiste entscheidet über das Layout.
         val landscape = AutoDrive.landscapeLayout(maxWidth.value, maxHeight.value)
         val activeMenu = menuFromKey(AutoDrive.visibleMenu(openMenu?.name, landscape))
         LaunchedEffect(activeMenu, episodeGuid) {
