@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
@@ -148,18 +149,20 @@ fun PlaylistScreen(
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
         bottomBar = {
             if (selection.active) {
-                EpisodeSelectionBar(
-                    keys = selection.keys,
-                    played = played,
-                    inPlaylist = playlist.items.map { it.episodeKey }.toSet(),
-                    downloaded = downloads,
-                    onAll = { selection.all(playlist.items.map { it.episodeKey }) },
-                    onNone = { selection.clear() },
-                    onAction = { action, keys ->
-                        viewModel.act(action, keys)
-                        selection.clear()
-                    },
-                )
+                Column(Modifier.navigationBarsPadding()) {
+                    EpisodeSelectionBar(
+                        keys = selection.keys,
+                        played = played,
+                        inPlaylist = playlist.items.map { it.episodeKey }.toSet(),
+                        downloaded = downloads,
+                        onAll = { selection.all(playlist.items.map { it.episodeKey }) },
+                        onNone = { selection.clear() },
+                        onAction = { action, keys ->
+                            viewModel.act(action, keys)
+                            selection.clear()
+                        },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -182,52 +185,58 @@ fun PlaylistScreen(
         }
         val listState = rememberLazyListState()
         val reorderState = rememberReorderableLazyListState(listState) { from, to ->
-            if (from.index in order.indices && to.index in order.indices) {
-                order.add(to.index, order.removeAt(from.index))
+            val fromIndex = order.indexOfFirst { it.episodeKey == from.key }
+            val toIndex = order.indexOfFirst { it.episodeKey == to.key }
+            if (fromIndex >= 0 && toIndex >= 0) {
+                order.add(toIndex, order.removeAt(fromIndex))
             }
         }
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                FrameCard(Modifier.fillMaxWidth()) {
-                    Text(
-                        "Alle neuen Folgen der Abos seit einem Datum. Die Reihenfolge geht mit aufs Auto, und nach dem Ende startet die nächste Folge.",
-                        color = chrome.muted,
-                    )
-                    FrameButton("Seit ${formatDate(since)}", onClick = { showPicker = true }, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-                    notice?.let { text ->
-                        Text(text, color = chrome.onPage, modifier = Modifier.padding(top = 8.dp))
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding)) {
+            item(key = "playlist-controls") {
+                Column(
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    FrameCard(Modifier.fillMaxWidth()) {
+                        Text(
+                            "Alle neuen Folgen der Abos seit einem Datum. Die Reihenfolge geht mit aufs Auto, und nach dem Ende startet die nächste Folge.",
+                            color = chrome.muted,
+                        )
+                        FrameButton("Seit ${formatDate(since)}", onClick = { showPicker = true }, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                        notice?.let { text ->
+                            Text(text, color = chrome.onPage, modifier = Modifier.padding(top = 8.dp))
+                        }
+                        FrameButton("Erzeugen", onClick = { viewModel.generate(since) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                        FrameButton("Neue Folgen dazu", onClick = viewModel::refresh, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                        FrameButton(
+                            if (playlist.sort == PlaylistSort.OLDEST_FIRST) "Älteste zuerst" else "Neueste zuerst",
+                            onClick = viewModel::toggleSort,
+                            primary = false,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        )
                     }
-                    FrameButton("Erzeugen", onClick = { viewModel.generate(since) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-                    FrameButton("Neue Folgen dazu", onClick = viewModel::refresh, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                    FrameButton(
-                        if (playlist.sort == PlaylistSort.OLDEST_FIRST) "Älteste zuerst" else "Neueste zuerst",
-                        onClick = viewModel::toggleSort,
-                        primary = false,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    FrameSwitchRow(
+                        label = "Fertige Folgen aus der Playlist nehmen",
+                        checked = playlist.removeWhenFinished,
+                        onCheckedChange = viewModel::setRemoveWhenFinished,
                     )
-                }
-                FrameSwitchRow(
-                    label = "Fertige Folgen aus der Playlist nehmen",
-                    checked = playlist.removeWhenFinished,
-                    onCheckedChange = viewModel::setRemoveWhenFinished,
-                )
-                if (order.isEmpty()) {
-                    Text(
-                        "Noch keine Folgen. Wähle ein Datum und tippe auf „Erzeugen“, oder öffne einen Podcast und nimm eine Folge in die Playlist. Langes Drücken wählt mehrere.",
-                        modifier = Modifier.padding(top = 4.dp),
-                        color = chrome.muted,
-                    )
-                } else {
-                    Text(
-                        "Am Griff links ziehen sortiert. Langes Drücken startet die Auswahl, dann erscheinen die passenden Aktionen als Icons.",
-                        modifier = Modifier.padding(top = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = chrome.muted,
-                    )
+                    if (order.isEmpty()) {
+                        Text(
+                            "Noch keine Folgen. Wähle ein Datum und tippe auf „Erzeugen“, oder öffne einen Podcast und nimm eine Folge in die Playlist. Langes Drücken wählt mehrere.",
+                            modifier = Modifier.padding(top = 4.dp),
+                            color = chrome.muted,
+                        )
+                    } else {
+                        Text(
+                            "Am Griff links ziehen sortiert. Langes Drücken startet die Auswahl, dann erscheinen die passenden Aktionen als Icons.",
+                            modifier = Modifier.padding(top = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = chrome.muted,
+                        )
+                    }
                 }
             }
-            LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
-                items(order, key = { it.episodeKey }) { item ->
+            items(order, key = { it.episodeKey }) { item ->
                     ReorderableItem(reorderState, key = item.episodeKey, enabled = !selection.active) { _ ->
                             SelectableRow(
                                 selected = item.episodeKey in selection.keys,
@@ -297,7 +306,6 @@ fun PlaylistScreen(
                 }
             }
         }
-    }
     if (showPicker) {
         DatePickerDialog(
             onDismissRequest = { showPicker = false },

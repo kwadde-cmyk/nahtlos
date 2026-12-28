@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -228,7 +229,10 @@ fun PlayerScreen(
     val skipBack = viewModel.skipBackSec.takeIf { it > 0 } ?: PlaybackTuning.DEFAULT_SKIP_BACK_SEC
     val skipForward = viewModel.skipForwardSec.takeIf { it > 0 } ?: PlaybackTuning.DEFAULT_SKIP_FORWARD_SEC
     Scaffold(containerColor = chrome.page) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -308,153 +312,159 @@ fun PlayerScreen(
                         )
                     }
                 } else {
-                    Artwork(
-                        playback.artworkUri,
-                        playback.title,
-                        Modifier
-                            .padding(horizontal = 16.dp)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
                             .fillMaxWidth()
-                            .widthIn(max = 280.dp)
-                            .aspectRatio(1f)
-                            .clip(CoverShape)
-                            .align(Alignment.CenterHorizontally),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        playback.artist.ifBlank { details.podcastTitle }.ifBlank { "Podcast" },
-                        color = chrome.onPage,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    )
-                    AccentLabel("Podcast", modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
-                    Text(
-                        playback.title.ifBlank { "Folge" },
-                        color = chrome.onPage,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 6.dp),
-                    )
-                    val currentChapter = details.chapters.lastOrNull { playback.positionMs >= it.startMs }
-                    if (currentChapter != null) {
-                        AccentLabel(currentChapter.title, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
-                    }
-                    FeatureRow(details)
-                    Box(Modifier.padding(horizontal = 16.dp)) {
-                        SeekRow(playback.positionMs, playback.durationMs, viewModel::seekTo)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .verticalScroll(rememberScrollState()),
                     ) {
-                        FrameTile(onClick = viewModel::seekBack, size = 72.dp) {
-                            Text("$skipBack", color = chrome.onPage, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Artwork(
+                            playback.artworkUri,
+                            playback.title,
+                            Modifier
+                                .padding(horizontal = 16.dp)
+                                .fillMaxWidth()
+                                .widthIn(max = 280.dp)
+                                .aspectRatio(1f)
+                                .clip(CoverShape)
+                                .align(Alignment.CenterHorizontally),
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            playback.artist.ifBlank { details.podcastTitle }.ifBlank { "Podcast" },
+                            color = chrome.onPage,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        )
+                        AccentLabel("Podcast", modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
+                        Text(
+                            playback.title.ifBlank { "Folge" },
+                            color = chrome.onPage,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 6.dp),
+                        )
+                        val currentChapter = details.chapters.lastOrNull { playback.positionMs >= it.startMs }
+                        if (currentChapter != null) {
+                            AccentLabel(currentChapter.title, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
                         }
-                        FrameTile(onClick = viewModel::toggle, selected = true, size = 72.dp) {
-                            if (playback.buffering) {
-                                CircularProgressIndicator(modifier = Modifier.size(28.dp), color = chrome.accent, strokeWidth = 3.dp)
-                            } else {
-                                Icon(
-                                    if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                    contentDescription = if (playback.isPlaying) "Pause" else "Wiedergabe",
-                                    tint = chrome.accent,
-                                    modifier = Modifier.size(36.dp),
+                        FeatureRow(details)
+                        Box(Modifier.padding(horizontal = 16.dp)) {
+                            SeekRow(playback.positionMs, playback.durationMs, viewModel::seekTo)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FrameTile(onClick = viewModel::seekBack, size = 72.dp) {
+                                Text("$skipBack", color = chrome.onPage, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            FrameTile(onClick = viewModel::toggle, selected = true, size = 72.dp) {
+                                if (playback.buffering) {
+                                    CircularProgressIndicator(modifier = Modifier.size(28.dp), color = chrome.accent, strokeWidth = 3.dp)
+                                } else {
+                                    Icon(
+                                        if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                        contentDescription = if (playback.isPlaying) "Pause" else "Wiedergabe",
+                                        tint = chrome.accent,
+                                        modifier = Modifier.size(36.dp),
+                                    )
+                                }
+                            }
+                            FrameTile(onClick = viewModel::seekForward, size = 72.dp) {
+                                Text("$skipForward", color = chrome.onPage, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        playback.error?.let { message ->
+                            Text(message, color = chrome.error, modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            FrameMenuTile(
+                                label = "Shownotes",
+                                selected = tab == DossierTab.Notes,
+                                onClick = { tab = DossierTab.Notes },
+                                modifier = Modifier.weight(1f),
+                                icon = { Icon(Icons.AutoMirrored.Outlined.Article, contentDescription = "Shownotes", tint = chrome.accent, modifier = Modifier.size(20.dp)) },
+                            )
+                            FrameMenuTile(
+                                label = "Kapitel",
+                                selected = tab == DossierTab.Chapters,
+                                onClick = { tab = DossierTab.Chapters },
+                                modifier = Modifier.weight(1f),
+                                icon = { Icon(Icons.Outlined.FormatListNumbered, contentDescription = "Kapitel", tint = chrome.accent, modifier = Modifier.size(20.dp)) },
+                            )
+                            FrameMenuTile(
+                                label = "Personen",
+                                selected = tab == DossierTab.People,
+                                onClick = { tab = DossierTab.People },
+                                modifier = Modifier.weight(1f),
+                                icon = { Icon(Icons.Outlined.Person, contentDescription = "Personen", tint = chrome.accent, modifier = Modifier.size(20.dp)) },
+                            )
+                            FrameMenuTile(
+                                label = "Nostr",
+                                selected = tab == DossierTab.Nostr,
+                                onClick = { tab = DossierTab.Nostr },
+                                modifier = Modifier.weight(1f),
+                                wordmark = "Nostr",
+                            )
+                            if (Payments.enabled) {
+                                FrameMenuTile(
+                                    label = "Boost",
+                                    selected = tab == DossierTab.Boost,
+                                    onClick = { tab = DossierTab.Boost },
+                                    modifier = Modifier.weight(1f),
+                                    icon = { Icon(Icons.Outlined.Bolt, contentDescription = "Boost", tint = chrome.accent, modifier = Modifier.size(20.dp)) },
                                 )
                             }
                         }
-                        FrameTile(onClick = viewModel::seekForward, size = 72.dp) {
-                            Text("$skipForward", color = chrome.onPage, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    playback.error?.let { message ->
-                        Text(message, color = chrome.error, modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        FrameMenuTile(
-                            label = "Shownotes",
-                            selected = tab == DossierTab.Notes,
-                            onClick = { tab = DossierTab.Notes },
-                            modifier = Modifier.weight(1f),
-                            icon = { Icon(Icons.AutoMirrored.Outlined.Article, contentDescription = "Shownotes", tint = chrome.accent, modifier = Modifier.size(20.dp)) },
-                        )
-                        FrameMenuTile(
-                            label = "Kapitel",
-                            selected = tab == DossierTab.Chapters,
-                            onClick = { tab = DossierTab.Chapters },
-                            modifier = Modifier.weight(1f),
-                            icon = { Icon(Icons.Outlined.FormatListNumbered, contentDescription = "Kapitel", tint = chrome.accent, modifier = Modifier.size(20.dp)) },
-                        )
-                        FrameMenuTile(
-                            label = "Personen",
-                            selected = tab == DossierTab.People,
-                            onClick = { tab = DossierTab.People },
-                            modifier = Modifier.weight(1f),
-                            icon = { Icon(Icons.Outlined.Person, contentDescription = "Personen", tint = chrome.accent, modifier = Modifier.size(20.dp)) },
-                        )
-                        FrameMenuTile(
-                            label = "Nostr",
-                            selected = tab == DossierTab.Nostr,
-                            onClick = { tab = DossierTab.Nostr },
-                            modifier = Modifier.weight(1f),
-                            wordmark = "Nostr",
-                        )
-                        if (Payments.enabled) {
-                            FrameMenuTile(
-                                label = "Boost",
-                                selected = tab == DossierTab.Boost,
-                                onClick = { tab = DossierTab.Boost },
-                                modifier = Modifier.weight(1f),
-                                icon = { Icon(Icons.Outlined.Bolt, contentDescription = "Boost", tint = chrome.accent, modifier = Modifier.size(20.dp)) },
-                            )
-                        }
-                    }
-                    FrameCard(
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 10.dp, bottom = 12.dp),
-                    ) {
-                        Column(Modifier.verticalScroll(rememberScrollState())) {
-                            if (tab == DossierTab.Transcript) {
-                                FrameSectionTitle("Transkript")
+                        FrameCard(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 10.dp, bottom = 12.dp),
+                        ) {
+                            Column {
+                                if (tab == DossierTab.Transcript) {
+                                    FrameSectionTitle("Transkript")
+                                }
+                                EpisodeDossier(
+                                    details = details,
+                                    tab = tab,
+                                    positionMs = playback.positionMs,
+                                    onSeek = viewModel::seekTo,
+                                    onSubscribe = viewModel::subscribe,
+                                    onUseEnclosure = viewModel::useEnclosure,
+                                    onBoost = {
+                                        walletModel.refresh()
+                                        walletModel.clearResult()
+                                        boostOpen = true
+                                    },
+                                    onOpenBoosts = onOpenBoosts,
+                                    comments = {
+                                        CommentsSection(
+                                            episodeGuid = details.episodeGuid,
+                                            podcastGuid = details.podcastGuid,
+                                            showTitle = details.podcastTitle,
+                                            episodeTitle = details.episodeTitle,
+                                            page = null,
+                                            zapAddress = (details.episodeValue + details.channelValue).firstOrNull { recipient ->
+                                                val address = recipient.address?.trim().orEmpty()
+                                                !recipient.fee && '@' in address
+                                            }?.address,
+                                        )
+                                    },
+                                )
                             }
-                            EpisodeDossier(
-                                details = details,
-                                tab = tab,
-                                positionMs = playback.positionMs,
-                                onSeek = viewModel::seekTo,
-                                onSubscribe = viewModel::subscribe,
-                                onUseEnclosure = viewModel::useEnclosure,
-                                onBoost = {
-                                    walletModel.refresh()
-                                    walletModel.clearResult()
-                                    boostOpen = true
-                                },
-                                onOpenBoosts = onOpenBoosts,
-                                comments = {
-                                    CommentsSection(
-                                        episodeGuid = details.episodeGuid,
-                                        podcastGuid = details.podcastGuid,
-                                        showTitle = details.podcastTitle,
-                                        episodeTitle = details.episodeTitle,
-                                        page = null,
-                                        zapAddress = (details.episodeValue + details.channelValue).firstOrNull { recipient ->
-                                            val address = recipient.address?.trim().orEmpty()
-                                            !recipient.fee && '@' in address
-                                        }?.address,
-                                    )
-                                },
-                            )
                         }
                     }
                     if (boostOpen) {

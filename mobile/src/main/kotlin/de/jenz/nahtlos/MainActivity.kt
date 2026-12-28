@@ -9,7 +9,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -80,7 +84,13 @@ private fun AppNav() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     Column(Modifier.fillMaxSize()) {
-        NavHost(navController = nav, startDestination = "home", modifier = Modifier.weight(1f)) {
+        NavHost(
+            navController = nav,
+            startDestination = "home",
+            modifier = Modifier
+                .weight(1f)
+                .then(if (showMini) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
+        ) {
             composable("home") {
                 HomeScreen(
                     onOpenPodcast = { id -> nav.navigate("podcast/${Uri.encode(id)}") },
@@ -147,6 +157,7 @@ private fun AppNav() {
                 snapshot = player,
                 onClick = { nav.navigate("player?episode=${Uri.encode(player.episodeKey)}") },
                 onToggle = { homeViewModel.togglePlayback() },
+                modifier = Modifier.navigationBarsPadding(),
             )
         }
     }
