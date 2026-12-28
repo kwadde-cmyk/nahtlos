@@ -145,6 +145,14 @@ class SettingsStore @Inject constructor(
         prefs.edit().putString(KEY_SERVER_DEVICE, id).apply()
     }
 
+    fun lastDailyFeedRefreshAt(): Long = prefs.getLong(KEY_DAILY_FEED_AT, 0L)
+
+    /** Written only after the daily feed worker finishes, not when it is enqueued. */
+    fun markDailyFeedRefreshSucceeded(at: Long) {
+        if (at <= 0L) return
+        prefs.edit().putLong(KEY_DAILY_FEED_AT, at).commit()
+    }
+
     fun observe(): Flow<ServerSettings> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(read()) }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -174,5 +182,6 @@ class SettingsStore @Inject constructor(
         private const val KEY_GESTURE_HINT = "gesturesHintSeen"
         private const val KEY_NOSTR_RELAYS = "nostrRelays"
         private const val KEY_BOOST_PREFS = "boostPrefs"
+        private const val KEY_DAILY_FEED_AT = "dailyFeedRefreshAt"
     }
 }

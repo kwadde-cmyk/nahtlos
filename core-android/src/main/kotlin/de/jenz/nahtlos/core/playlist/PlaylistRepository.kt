@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import de.jenz.nahtlos.model.NahtlosJson
 import de.jenz.nahtlos.model.ProgressStatus
 import de.jenz.nahtlos.playlist.ListeningPlaylist
+import de.jenz.nahtlos.playlist.PlaylistAutoAdd
 import de.jenz.nahtlos.playlist.PlaylistCandidate
 import de.jenz.nahtlos.playlist.PlaylistEditor
 import de.jenz.nahtlos.playlist.PlaylistEntry
@@ -56,24 +57,36 @@ class PlaylistRepository @Inject constructor(
         build
     }
 
-    suspend fun refresh(): PlaylistBuild = withContext(NonCancellable) {
+    /**
+     * „Neue Folgen dazu“, auch nach dem täglichen Feed-Lauf.
+     * Ohne seit-Datum bleibt eine leere Playlist leer. Eine Playlist, die schon Folgen hat,
+     * bekommt nur [discoveredKeys] dazu: keine Dubletten, keine fertigen, keine ausgeschlossenen.
+     * Mit Datum gilt die gespeicherte Reihenfolge, und das Dokument geht an den Server.
+     */
+    suspend fun refresh(discoveredKeys: Set<String> = emptySet()): PlaylistBuild = withContext(NonCancellable) {
         val existing = current()
-        if (existing.sinceEpochMs <= 0L) {
+        if (existing.sinceEpochMs <= 0L && (existing.items.isEmpty() || discoveredKeys.isEmpty())) {
             val empty = PlaylistBuild(0, "Noch kein Datum gewählt.", "kein Datum")
             AppLog.record("Playlist", "Aktualisieren übersprungen: ${empty.message}")
             return@withContext empty
         }
+        val finished = db.progress().completedKeys().toSet()
         val rows = candidates()
-        val items = PlaylistEditor.refresh(
-            existing.items,
-            rows,
-            existing.sinceEpochMs,
-            existing.sort,
-            existing.excludedKeys.toSet(),
-        )
-        val build = describe(existing.sinceEpochMs, rows, items.size, created = false)
+        val next = PlaylistAutoAdd.apply(existing, rows, finished, discoveredKeys)
+        if (existing.sinceEpochMs <= 0L) {
+            val added = (next.items.size - existing.items.size).coerceAtLeast(0)
+            val build = PlaylistBuild(
+                next.items.size,
+                if (added > 0) "$added neue Folgen hinzugefügt" else "Keine neuen Folgen.",
+                "ohne Datum, entdeckt ${discoveredKeys.size}, dazu $added",
+            )
+            AppLog.record("Playlist", "Aktualisieren: ${build.logLine}")
+            if (added > 0) write(next, sync = true)
+            return@withContext build
+        }
+        val build = describe(existing.sinceEpochMs, rows, next.items.size, created = false)
         AppLog.record("Playlist", "Aktualisieren: ${build.logLine}")
-        write(existing.copy(items = items), sync = true)
+        write(next, sync = true)
         build
     }
 

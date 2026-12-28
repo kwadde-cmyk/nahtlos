@@ -50,6 +50,9 @@ interface PodcastDao {
     @Query("UPDATE podcasts SET refreshStatus = 'PENDING', refreshError = NULL WHERE id = :id")
     suspend fun requeue(id: String)
 
+    @Query("UPDATE podcasts SET refreshStatus = 'PENDING', refreshError = NULL")
+    suspend fun requeueAll()
+
     @Query("DELETE FROM podcasts WHERE id = :id")
     suspend fun delete(id: String)
 
@@ -137,6 +140,9 @@ interface ProgressDao {
 
     @Query("SELECT episodeKey FROM progress WHERE status = 'COMPLETED'")
     fun observeCompleted(): Flow<List<String>>
+
+    @Query("SELECT episodeKey FROM progress WHERE status = 'COMPLETED'")
+    suspend fun completedKeys(): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: ProgressEntity)

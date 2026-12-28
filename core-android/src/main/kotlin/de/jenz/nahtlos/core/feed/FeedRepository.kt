@@ -41,6 +41,8 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -55,6 +57,9 @@ class FeedRepository @Inject constructor(
     private val downloads: DownloadStore,
     private val index: PodcastIndexClient,
 ) {
+    private val discoveredKeys = ConcurrentHashMap.newKeySet<String>()
+    private val collectDiscovered = AtomicBoolean(false)
+
     fun observePodcasts(): Flow<List<PodcastEntity>> = db.podcasts().observeAll()
 
     fun observePodcast(id: String): Flow<PodcastEntity?> = db.podcasts().observe(id)
@@ -95,6 +100,28 @@ class FeedRepository @Inject constructor(
 
     suspend fun requeueInterrupted() = withContext(Dispatchers.IO) {
         db.podcasts().requeueInterrupted()
+    }
+
+    /** Puts every subscription back into the refresh queue. Does not fetch by itself. */
+    suspend fun requeueAll() = withContext(Dispatchers.IO) {
+        db.podcasts().requeueAll()
+    }
+
+    /** While this is on, a successful fetch records episode keys that were not stored before. */
+    fun beginDiscovery() {
+        collectDiscovered.set(true)
+    }
+
+    fun endDiscovery(): Set<String> {
+        collectDiscovered.set(false)
+        val snapshot = discoveredKeys.toSet()
+        discoveredKeys.clear()
+        return snapshot
+    }
+
+    fun rememberDiscovered(keys: Collection<String>) {
+        val fresh = keys.filter { it.isNotBlank() }
+        if (fresh.isNotEmpty()) discoveredKeys.addAll(fresh)
     }
 
     suspend fun pendingRefresh(): List<PodcastEntity> = withContext(Dispatchers.IO) {
@@ -284,12 +311,14 @@ class FeedRepository @Inject constructor(
                 }
             }
             val (podcast, episodes) = bundle
+            val known = existing?.let { db.episodes().keysForPodcast(it.id).toSet() }.orEmpty()
             db.withTransaction {
                 db.podcasts().upsert(podcast)
                 episodes.chunked(FeedRefresh.EPISODE_BATCH).forEach { chunk ->
                     db.episodes().upsertAll(chunk)
                 }
             }
+            noteDiscovered(episodes.map { it.episodeKey }.filter { it !in known })
             runCatching { artwork.ensure(podcast.imageUrl) }
             episodes.mapNotNull { it.imageUrl?.takeIf { url -> url.isNotBlank() && url != podcast.imageUrl } }
                 .distinct()
@@ -334,6 +363,11 @@ class FeedRepository @Inject constructor(
         refreshStatus = FeedRefresh.PENDING,
         refreshError = null,
     )
+
+    private fun noteDiscovered(keys: Collection<String>) {
+        if (!collectDiscovered.get()) return
+        rememberDiscovered(keys)
+    }
 
     private fun isStale(podcast: PodcastEntity): Boolean =
         System.currentTimeMillis() - podcast.lastFetchedAt > SyncPolicy.FEED_STALE_MS
