@@ -28,6 +28,7 @@ data class NostrUi(
     val relays: String = "",
     val busy: Boolean = false,
     val notice: String = "",
+    val noticeIsError: Boolean = false,
     val carUri: String = "",
     val comments: List<EpisodeComment> = emptyList(),
     val authors: Map<String, CommentAuthor> = emptyMap(),
@@ -49,9 +50,19 @@ class NostrViewModel @Inject constructor(
     private val _state = MutableStateFlow(NostrUi())
     val state: StateFlow<NostrUi> = _state.asStateFlow()
     private var carJob: Job? = null
+    private val feed = NostrFeedSession(viewModelScope) { guid -> nostr.load(guid) }
 
     init {
         refresh()
+        feed.onEpisodeReset = {
+            _state.update { it.copy(notice = "", noticeIsError = false) }
+        }
+        feed.onLoadError = { error ->
+            setNotice(error.nostrMessage(), error = true)
+        }
+        viewModelScope.launch {
+            feed.state.collect { applyFeed(it) }
+        }
     }
 
     fun refresh() {
@@ -75,6 +86,7 @@ class NostrViewModel @Inject constructor(
     fun logout() {
         carJob?.cancel()
         nostr.logout()
+        feed.reset()
         _state.value = NostrUi(amberInstalled = amber.installed(), relays = nostr.relayText())
     }
 
@@ -95,44 +107,41 @@ class NostrViewModel @Inject constructor(
     fun startCarOffer() {
         carJob?.cancel()
         carJob = viewModelScope.launch {
-            _state.value = _state.value.copy(busy = true, notice = "Warte auf Amber am Handy.", carUri = "")
+            _state.value = _state.value.copy(
+                busy = true,
+                notice = "Warte auf Amber am Handy.",
+                noticeIsError = false,
+                carUri = "",
+            )
             try {
                 nostr.connectCar(
                     onUri = { uri -> _state.update { it.copy(carUri = uri) } },
-                    onStatus = { line -> _state.update { it.copy(notice = line) } },
+                    onStatus = { line -> setNotice(line) },
                 )
                 refresh()
-                _state.value = _state.value.copy(busy = false, carUri = "", notice = "Dieses Auto spricht jetzt mit demselben Konto.")
+                _state.value = _state.value.copy(
+                    busy = false,
+                    carUri = "",
+                    notice = "Dieses Auto spricht jetzt mit demselben Konto.",
+                    noticeIsError = false,
+                )
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
-                _state.value = _state.value.copy(busy = false, carUri = "", notice = error.nostrMessage())
+                _state.value = _state.value.copy(busy = false, carUri = "")
+                setNotice(error.nostrMessage(), error = true)
             }
         }
     }
 
     fun cancelCarOffer() {
         carJob?.cancel()
-        _state.value = _state.value.copy(busy = false, carUri = "", notice = "")
+        _state.value = _state.value.copy(busy = false, carUri = "", notice = "", noticeIsError = false)
     }
 
-    fun load(episodeGuid: String) {
-        if (episodeGuid.isBlank()) return
-        viewModelScope.launch {
-            val loaded = try {
-                nostr.load(episodeGuid)
-            } catch (error: Exception) {
-                _state.value = _state.value.copy(notice = error.nostrMessage())
-                return@launch
-            }
-            _state.value = _state.value.copy(
-                comments = loaded.thread.comments,
-                authors = loaded.authors,
-                episodeLikes = loaded.thread.episodeLikes,
-                episodeZaps = loaded.thread.episodeZaps,
-                loadedGuid = episodeGuid,
-            )
-        }
+    fun load(episodeGuid: String?, force: Boolean = false) {
+        feed.load(episodeGuid, force)
+        applyFeed(feed.state.value)
     }
 
     fun comment(
@@ -152,20 +161,20 @@ class NostrViewModel @Inject constructor(
             )
         }
         nostr.publish(draft)
-        load(episodeGuid)
+        load(episodeGuid, force = true)
         "Kommentar gesendet."
     }
 
     fun likeComment(episodeGuid: String, comment: EpisodeComment) = work {
         if (_state.value.pubkey in comment.likes) return@work "Schon geliked."
         nostr.publish(PodcastNostr.likeComment(comment.id, comment.pubkey, comment.kind, "", now()))
-        load(episodeGuid)
+        load(episodeGuid, force = true)
         "Like gesendet."
     }
 
     fun likeEpisode(episodeGuid: String, podcastGuid: String?) = work {
         nostr.publish(PodcastNostr.likeEpisode(episodeGuid, podcastGuid, now()))
-        load(episodeGuid)
+        load(episodeGuid, force = true)
         "Like gesendet."
     }
 
@@ -183,20 +192,34 @@ class NostrViewModel @Inject constructor(
     ) {
         val (next, send) = _state.value.zap.tap(target)
         if (!send) {
-            _state.value = _state.value.copy(zap = next, notice = "Schon gezappt. Nochmal tippen sendet erneut.")
+            _state.value = _state.value.copy(
+                zap = next,
+                notice = "Schon gezappt. Nochmal tippen sendet erneut.",
+                noticeIsError = false,
+            )
             return
         }
         if (_state.value.busy) return
         viewModelScope.launch {
-            _state.value = _state.value.copy(busy = true, notice = if (nostr.identity().amber) "" else NostrQueue.WAITING)
+            _state.value = _state.value.copy(
+                busy = true,
+                notice = if (nostr.identity().amber) "" else NostrQueue.WAITING,
+                noticeIsError = false,
+            )
             try {
                 val message = nostr.zap(
                     address, sats, "", podcast, episode, episodeGuid, podcastGuid, eventId, eventKind, eventAuthor,
                 )
-                _state.value = _state.value.copy(busy = false, notice = message, zap = ZapSafety().sent(target))
-                episodeGuid?.let { load(it) }
+                _state.value = _state.value.copy(
+                    busy = false,
+                    notice = message,
+                    noticeIsError = false,
+                    zap = ZapSafety().sent(target),
+                )
+                episodeGuid?.let { load(it, force = true) }
             } catch (error: Exception) {
-                _state.value = _state.value.copy(busy = false, notice = error.nostrMessage())
+                _state.value = _state.value.copy(busy = false)
+                setNotice(error.nostrMessage(), error = true)
             }
         }
     }
@@ -204,24 +227,45 @@ class NostrViewModel @Inject constructor(
     fun defaultSats(): Long = boosts.state.value.defaultSats
 
     fun clearNotice() {
-        _state.value = _state.value.copy(notice = "")
+        _state.value = _state.value.copy(notice = "", noticeIsError = false)
     }
 
     private fun work(block: suspend () -> String) {
         if (_state.value.busy) return
         viewModelScope.launch {
             val waiting = !nostr.identity().amber && nostr.identity().loggedIn
-            _state.value = _state.value.copy(busy = true, notice = if (waiting) NostrQueue.WAITING else "")
+            _state.value = _state.value.copy(
+                busy = true,
+                notice = if (waiting) NostrQueue.WAITING else "",
+                noticeIsError = false,
+            )
             try {
                 val message = block()
                 refresh()
-                _state.value = _state.value.copy(busy = false, notice = message)
+                _state.value = _state.value.copy(busy = false, notice = message, noticeIsError = false)
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
-                _state.value = _state.value.copy(busy = false, notice = error.nostrMessage())
+                _state.value = _state.value.copy(busy = false)
+                setNotice(error.nostrMessage(), error = true)
             }
         }
+    }
+
+    private fun applyFeed(snap: NostrFeedState) {
+        _state.update {
+            it.copy(
+                comments = snap.comments,
+                authors = snap.authors,
+                episodeLikes = snap.episodeLikes,
+                episodeZaps = snap.episodeZaps,
+                loadedGuid = snap.loadedGuid,
+            )
+        }
+    }
+
+    private fun setNotice(text: String, error: Boolean = false) {
+        _state.update { it.copy(notice = text, noticeIsError = error && text.isNotBlank()) }
     }
 
     private fun now(): Long = System.currentTimeMillis() / 1000
