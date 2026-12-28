@@ -3,6 +3,7 @@ package de.jenz.nahtlos.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,7 +49,9 @@ class DownloadsViewModel @Inject constructor(
     downloads: DownloadStore,
     private val commands: EpisodeCommands,
     playlists: PlaylistRepository,
+    player: de.jenz.nahtlos.core.playback.PlayerConnection,
 ) : ViewModel() {
+    val playback = player.state
     val rows = downloads.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val playlistKeys = playlists.observe().map { playlist -> playlist.items.map { it.episodeKey }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
@@ -72,31 +75,30 @@ fun DownloadsScreen(
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val playlistKeys by viewModel.playlistKeys.collectAsStateWithLifecycle()
     val played by viewModel.played.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
+    val chrome = LocalChrome.current
     val downloaded = rows.map { it.episodeKey }.toSet()
     val selection = rememberSelection()
     val snackbar = remember { SnackbarHostState() }
     UndoEffect(viewModel.undo, snackbar)
     Scaffold(
+        containerColor = chrome.page,
         topBar = {
-            TopAppBar(
-                title = { Text(if (selection.active) "${selection.keys.size} ausgewählt" else "Downloads") },
-                navigationIcon = {
-                    LabeledIconButton(
-                        label = if (selection.active) "Auswahl aufheben" else "Zurück",
-                        onClick = { if (selection.active) selection.clear() else onBack() },
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (selection.active) "Auswahl aufheben" else "Zurück",
-                        )
-                    }
+            FrameTopBar(
+                title = if (selection.active) "${selection.keys.size} ausgewählt" else "Downloads",
+                onBack = { if (selection.active) selection.clear() else onBack() },
+                back = {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = if (selection.active) "Auswahl aufheben" else "Zurück",
+                        tint = chrome.onPage,
+                    )
                 },
-                actions = {
-                    if (selection.active) {
-                        TextButton(onClick = { selection.all(rows.map { it.episodeKey }) }) { Text("Alle") }
-                    }
-                },
-            )
+            ) {
+                if (selection.active) {
+                    FrameChip("Alle", selected = false, onClick = { selection.all(rows.map { it.episodeKey }) })
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
@@ -117,22 +119,25 @@ fun DownloadsScreen(
         },
     ) { padding ->
         if (rows.isEmpty()) {
-            Column(Modifier.padding(padding).padding(20.dp)) {
-                Text("Keine gespeicherten Folgen.")
-                Text(
-                    "Folgen aus der Playlist lädt das Handy von selbst. Eine Datei löschst du per langem Drücken.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+            Column(Modifier.padding(padding).padding(16.dp)) {
+                FrameCard(Modifier.fillMaxWidth()) {
+                    Text("Keine gespeicherten Folgen.", color = chrome.onPage)
+                    Text(
+                        "Folgen aus der Playlist lädt das Handy von selbst. Eine Datei löschst du per langem Drücken.",
+                        color = chrome.muted,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
                 items(rows, key = { it.episodeKey }) { row ->
                     DownloadLine(
                         row = row,
                         selection = selection,
                         played = row.episodeKey in played,
                         inPlaylist = row.episodeKey in playlistKeys,
+                        playing = row.episodeKey == playback.episodeKey,
                         onPlay = onPlay,
                         onAction = { action -> viewModel.act(action, listOf(row.episodeKey)) },
                     )
@@ -148,21 +153,24 @@ private fun DownloadLine(
     selection: SelectionState,
     played: Boolean,
     inPlaylist: Boolean,
+    playing: Boolean,
     onPlay: (String) -> Unit,
     onAction: (SwipeAction) -> Unit,
 ) {
+    val chrome = LocalChrome.current
     SelectableRow(
         selected = row.episodeKey in selection.keys,
         selecting = selection.active,
         onClick = { if (selection.active) selection.toggle(row.episodeKey) else onPlay(row.episodeKey) },
         onLongPress = { selection.start(row.episodeKey) },
+        playing = playing,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Text(row.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 12.dp)) {
+                Text(row.title, maxLines = 2, overflow = TextOverflow.Ellipsis, color = chrome.onPage)
                 Text(
                     listOf(row.podcastTitle, "${row.bytes / 1024 / 1024} MB").filter { it.isNotBlank() }.joinToString(" · "),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = chrome.muted,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

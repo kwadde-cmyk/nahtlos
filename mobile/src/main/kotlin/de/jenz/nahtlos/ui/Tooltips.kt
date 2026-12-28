@@ -6,13 +6,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -38,6 +35,7 @@ fun LabeledIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    selected: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     TooltipBox(
@@ -45,7 +43,13 @@ fun LabeledIconButton(
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = onClick, modifier = modifier, enabled = enabled) { content() }
+        FrameTile(
+            onClick = onClick,
+            modifier = modifier,
+            selected = selected,
+            enabled = enabled,
+            content = content,
+        )
     }
 }
 
@@ -63,7 +67,14 @@ fun LabeledFilledIconButton(
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
-        FilledIconButton(onClick = onClick, modifier = modifier, enabled = enabled) { content() }
+        FrameTile(
+            onClick = onClick,
+            modifier = modifier,
+            selected = true,
+            enabled = enabled,
+            size = 72.dp,
+            content = content,
+        )
     }
 }
 
@@ -81,11 +92,23 @@ fun IconTextButton(
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
-        TextButton(onClick = onClick, modifier = modifier, enabled = enabled) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label)
-        }
+        FrameChip(
+            label = label,
+            selected = false,
+            onClick = onClick,
+            modifier = modifier,
+        )
+    }
+}
+
+@HiltViewModel
+class ThemeViewModel @Inject constructor(
+    private val store: ThemeStore,
+) : ViewModel() {
+    val mode = store.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), store.read())
+
+    fun setMode(mode: ThemeMode) {
+        store.save(mode)
     }
 }
 
@@ -105,16 +128,21 @@ class GestureHintViewModel @Inject constructor(
 }
 
 @Composable
-fun GestureHint(modifier: Modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+fun GestureHint(modifier: Modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
     val viewModel: GestureHintViewModel = hiltViewModel()
     val seen by viewModel.seen.collectAsStateWithLifecycle()
     if (seen) return
-    Column(modifier) {
+    FrameCard(modifier) {
         Text(
             "In der Folgenliste wischt du nach rechts für Gehört und nach links für die Playlist. Langes Drücken wählt mehrere. Die Playlist selbst hat kein Wischen.",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = LocalChrome.current.muted,
         )
-        TextButton(onClick = viewModel::dismiss) { Text("Verstanden") }
+        FrameButton(
+            label = "Verstanden",
+            onClick = viewModel::dismiss,
+            primary = false,
+            modifier = Modifier.padding(top = 10.dp).width(160.dp),
+        )
     }
 }

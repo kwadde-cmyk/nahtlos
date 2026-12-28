@@ -8,6 +8,8 @@ import java.util.Locale
 private val dateFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d. MMM yyyy", Locale.GERMAN)
 
+fun formatSpeed(speed: Float): String = String.format(Locale.GERMAN, "%.1f×", speed)
+
 fun formatClock(ms: Long): String {
     val total = (ms.coerceAtLeast(0) / 1000).toInt()
     val hours = total / 3600

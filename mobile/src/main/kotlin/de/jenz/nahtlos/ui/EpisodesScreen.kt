@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -93,6 +94,7 @@ class EpisodesViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
     val transfers = downloads.observeTransfers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    val playback = player.state
     private val _undo = MutableSharedFlow<Reversible>(extraBufferCapacity = 1)
     val undo = _undo.asSharedFlow()
 
@@ -148,6 +150,7 @@ fun EpisodesScreen(
     val playlistKeys by viewModel.playlistKeys.collectAsStateWithLifecycle()
     val downloadKeys by viewModel.downloadKeys.collectAsStateWithLifecycle()
     val transfers by viewModel.transfers.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
     val selection = rememberSelection()
     val walletModel: WalletViewModel = hiltViewModel()
     val wallet by walletModel.state.collectAsStateWithLifecycle()
@@ -158,26 +161,24 @@ fun EpisodesScreen(
     UndoEffect(viewModel.undo, snackbar)
     var confirmUnsubscribe by remember { mutableStateOf(false) }
 
+    val chrome = LocalChrome.current
     Scaffold(
+        containerColor = chrome.page,
         topBar = {
-            TopAppBar(
-                title = { Text(podcast?.title ?: "Folgen", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    LabeledIconButton(label = "Zurück", onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+            FrameTopBar(
+                title = podcast?.title ?: "Folgen",
+                onBack = onBack,
+                back = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück", tint = chrome.onPage) },
+            ) {
+                if (selection.active) {
+                    FrameChip("Alle", selected = false, onClick = { selection.all(episodes.map { it.episode.episodeKey }) })
+                    FrameChip("Fertig", selected = false, onClick = { selection.clear() })
+                } else {
+                    LabeledIconButton(label = "Feed aktualisieren", onClick = { viewModel.refresh(force = true) }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Feed aktualisieren", tint = chrome.onPage)
                     }
-                },
-                actions = {
-                    if (selection.active) {
-                        TextButton(onClick = { selection.all(episodes.map { it.episode.episodeKey }) }) { Text("Alle") }
-                        TextButton(onClick = { selection.clear() }) { Text("Fertig") }
-                    } else {
-                        LabeledIconButton(label = "Feed aktualisieren", onClick = { viewModel.refresh(force = true) }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Feed aktualisieren")
-                        }
-                    }
-                },
-            )
+                }
+            }
         },
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
         bottomBar = {
@@ -232,6 +233,7 @@ fun EpisodesScreen(
                         walletModel.clearResult()
                         boostOpen = true
                     },
+                    playingKey = playback.episodeKey,
                 )
             }
             if (boostOpen && podcast != null) {
@@ -257,17 +259,19 @@ fun EpisodesScreen(
     }
 
     if (confirmUnsubscribe) {
-        AlertDialog(
+        FrameAlertDialog(
             onDismissRequest = { confirmUnsubscribe = false },
-            title = { Text("Abo entfernen?") },
-            text = { Text("Der Feed verschwindet auf diesem Gerät und, sobald das Netz da ist, auch auf dem Server.") },
-            confirmButton = {
-                TextButton(onClick = {
+            title = "Abo entfernen?",
+            confirm = {
+                FrameButton("Entfernen", onClick = {
                     confirmUnsubscribe = false
                     viewModel.unsubscribe(onBack)
-                }) { Text("Entfernen") }
+                }, modifier = Modifier.widthIn(min = 130.dp))
             },
-            dismissButton = { TextButton(onClick = { confirmUnsubscribe = false }) { Text("Abbrechen") } },
+            dismiss = {
+                FrameButton("Abbrechen", onClick = { confirmUnsubscribe = false }, primary = false, modifier = Modifier.widthIn(min = 130.dp))
+            },
+            text = { Text("Der Feed verschwindet auf diesem Gerät und, sobald das Netz da ist, auch auf dem Server.", color = chrome.muted) },
         )
     }
 }
@@ -290,43 +294,48 @@ private fun EpisodeList(
     onSwipe: (SwipeAction, String) -> Unit,
     onUnsubscribe: () -> Unit,
     onBoost: () -> Unit,
+    playingKey: String?,
 ) {
+    val chrome = LocalChrome.current
     LazyColumn(
         modifier = Modifier.widthIn(max = 840.dp),
-        contentPadding = PaddingValues(bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
     ) {
         item {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Column(Modifier.padding(vertical = 8.dp)) {
                 GestureHint(Modifier)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Artwork(podcast.imageUrl, podcast.title, Modifier.size(72.dp))
-                    Column(Modifier.padding(start = 14.dp)) {
-                        Text(podcast.title, style = MaterialTheme.typography.headlineSmall)
-                        val people = podcast.persons().joinToString { person ->
-                            if (person.role.isNullOrBlank()) person.name else "${person.name} (${person.role})"
-                        }
-                        val byline = people.ifBlank { podcast.author.orEmpty() }
-                        if (byline.isNotBlank()) {
-                            Text(byline, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FrameCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Artwork(podcast.imageUrl, podcast.title, Modifier.size(72.dp))
+                        Column(Modifier.padding(start = 14.dp)) {
+                            Text(podcast.title, style = MaterialTheme.typography.headlineSmall, color = chrome.onPage)
+                            val people = podcast.persons().joinToString { person ->
+                                if (person.role.isNullOrBlank()) person.name else "${person.name} (${person.role})"
+                            }
+                            val byline = people.ifBlank { podcast.author.orEmpty() }
+                            if (byline.isNotBlank()) {
+                                Text(byline, color = chrome.muted)
+                            }
                         }
                     }
-                }
-                if (Payments.enabled && podcast.valueRecipients().isNotEmpty()) {
-                    TextButton(onClick = onBoost, modifier = Modifier.padding(top = 8.dp)) { Text("Boost senden") }
-                }
-                if (podcast.description.isNotBlank()) {
-                    Text(
-                        podcast.description,
-                        modifier = Modifier.padding(top = 12.dp),
-                        maxLines = 8,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (refreshing) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
-                }
-                if (error != null) {
-                    Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                    if (Payments.enabled && podcast.valueRecipients().isNotEmpty()) {
+                        FrameButton("Boost senden", onClick = onBoost, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+                    }
+                    if (podcast.description.isNotBlank()) {
+                        Text(
+                            podcast.description,
+                            modifier = Modifier.padding(top = 12.dp),
+                            maxLines = 8,
+                            overflow = TextOverflow.Ellipsis,
+                            color = chrome.onPage,
+                        )
+                    }
+                    if (refreshing) {
+                        FrameProgress(0.35f, modifier = Modifier.padding(top = 12.dp))
+                    }
+                    if (error != null) {
+                        Text(error, color = chrome.error, modifier = Modifier.padding(top = 8.dp))
+                    }
                 }
             }
         }
@@ -337,7 +346,7 @@ private fun EpisodeList(
                     FeedRefresh.FAILED -> podcast.refreshError ?: "Der Feed konnte nicht geladen werden."
                     else -> "Dieser Feed hat noch keine Folgen mit Audio. Sobald welche da sind: Wischen legt sie in die Playlist oder markiert sie, langes Drücken wählt mehrere."
                 }
-                Text(message, modifier = Modifier.padding(20.dp))
+                Text(message, color = chrome.muted, modifier = Modifier.padding(8.dp))
             }
         }
         items(episodes, key = { it.episode.episodeKey }) { row ->
@@ -356,6 +365,7 @@ private fun EpisodeList(
                     selecting = selecting,
                     onClick = { onPlay(key) },
                     onLongPress = { onLongPress(key) },
+                    playing = key == playingKey,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
@@ -374,9 +384,7 @@ private fun EpisodeList(
             }
         }
         item {
-            TextButton(onClick = onUnsubscribe, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text("Abo entfernen")
-            }
+            FrameButton("Abo entfernen", onClick = onUnsubscribe, primary = false, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
         }
     }
 }
@@ -414,9 +422,9 @@ private fun EpisodeRowItem(
             }
         }
         if (badge.isNotBlank()) {
-            Text(badge, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+            Text(badge, color = LocalChrome.current.accent, style = MaterialTheme.typography.labelMedium)
         }
-        Text(episode.title, style = MaterialTheme.typography.titleMedium)
+        Text(episode.title, style = MaterialTheme.typography.titleMedium, color = LocalChrome.current.onPage)
         DownloadMark(
             onDevice = episode.episodeKey in downloadKeys,
             transfer = transfers[episode.episodeKey],
@@ -427,14 +435,14 @@ private fun EpisodeRowItem(
             episode.durationMs?.takeIf { it > 0 }?.let { formatClock(it) },
         ).joinToString(" · ")
         if (meta.isNotBlank()) {
-            Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(meta, color = LocalChrome.current.muted, style = MaterialTheme.typography.bodySmall)
         }
         val position = row.positionMs
         val duration = episode.durationMs ?: 0L
         if (position != null && position > 0 && row.progressStatus != "COMPLETED") {
             val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
             Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            FrameProgress(fraction)
         }
     }
 }

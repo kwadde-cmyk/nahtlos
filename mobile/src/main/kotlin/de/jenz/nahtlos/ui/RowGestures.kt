@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -135,11 +136,11 @@ fun SwipeRow(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .background(LocalChrome.current.cardSelected)
                     .padding(horizontal = 20.dp),
                 contentAlignment = align,
             ) {
-                Text(action?.label.orEmpty(), color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text(action?.label.orEmpty(), color = LocalChrome.current.accent)
             }
         },
         content = { content() },
@@ -228,14 +229,19 @@ fun SelectionBar(
     onNone: () -> Unit,
     actions: List<SelectionAction>,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(
+        color = LocalChrome.current.card,
+        border = BorderStroke(Hairline, LocalChrome.current.frame),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 "$count",
@@ -265,6 +271,7 @@ fun SelectableRow(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    playing: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val gesture = if (selecting) {
@@ -274,11 +281,10 @@ fun SelectableRow(
     }
     Box(
         modifier
+            .padding(vertical = 5.dp)
+            .then(framedBorder(selected = selected, playing = playing))
             .then(gesture)
-            .background(
-                if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
-                else androidx.compose.ui.graphics.Color.Transparent,
-            ),
+            .padding(4.dp),
     ) { content() }
 }
 

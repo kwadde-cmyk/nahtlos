@@ -49,9 +49,9 @@ fun NostrSection(viewModel: NostrViewModel = hiltViewModel()) {
             }
             Text(ui.name.ifBlank { "Angemeldet" }, style = MaterialTheme.typography.titleLarge)
             Text(ui.pubkey.take(16) + "…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = viewModel::logout, modifier = Modifier.padding(top = 8.dp)) { Text("Abmelden") }
+            FrameButton("Abmelden", onClick = viewModel::logout, primary = false, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
         } else if (ui.amberInstalled) {
-            Button(onClick = viewModel::login, enabled = !ui.busy) { Text(if (ui.busy) "Amber …" else "Mit Amber anmelden") }
+            FrameButton(if (ui.busy) "Amber …" else "Mit Amber anmelden", onClick = viewModel::login, enabled = !ui.busy, modifier = Modifier.fillMaxWidth())
         } else {
             Text("Amber ist nicht installiert. Ohne Amber gibt es hier kein Konto.")
         }
@@ -62,17 +62,16 @@ fun NostrSection(viewModel: NostrViewModel = hiltViewModel()) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (ui.loggedIn) {
-            Button(onClick = viewModel::shareWithCar, enabled = !ui.busy, modifier = Modifier.padding(top = 8.dp)) {
-                Text("Konto ans Auto geben")
-            }
+            FrameButton("Konto ans Auto geben", onClick = viewModel::shareWithCar, enabled = !ui.busy, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
         }
         OutlinedTextField(
             value = relays,
             onValueChange = { relays = it },
             label = { Text("Relays, eine Adresse pro Zeile") },
+            colors = chromeFieldColors(),
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
-        TextButton(onClick = { viewModel.saveRelays(relays) }) { Text("Relays speichern") }
+        FrameButton("Relays speichern", onClick = { viewModel.saveRelays(relays) }, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         if (ui.notice.isNotBlank()) {
             Text(ui.notice, modifier = Modifier.padding(top = 8.dp))
         }
@@ -83,7 +82,7 @@ fun NostrSection(viewModel: NostrViewModel = hiltViewModel()) {
 fun ZapSentDialog(message: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
+        confirmButton = { FrameButton("OK", onClick = onDismiss, modifier = Modifier.padding(8.dp)) },
         title = { Text(if (message.startsWith("Zap gesendet")) "Zap gesendet" else "Zap") },
         text = { Text(message) },
     )

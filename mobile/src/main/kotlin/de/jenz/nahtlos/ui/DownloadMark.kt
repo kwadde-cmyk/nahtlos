@@ -25,9 +25,9 @@ fun DownloadMark(onDevice: Boolean, transfer: DownloadTransfer?, modifier: Modif
             caption,
             style = MaterialTheme.typography.labelMedium,
             color = if (onDevice && transfer == null) {
-                MaterialTheme.colorScheme.primary
+                LocalChrome.current.accent
             } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                LocalChrome.current.muted
             },
         )
         if (transfer != null) {
