@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,7 +45,25 @@ fun CarComments(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
-        if (ui.comments.isEmpty()) {
+        if (ui.loading) {
+            Row(
+                Modifier.padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    color = HoppOrange,
+                    strokeWidth = 2.5.dp,
+                )
+                Text(
+                    "Lade Nostr-Feed…",
+                    fontSize = AutoDrive.BODY_SP.sp,
+                    color = HoppOrange,
+                )
+            }
+        }
+        if (!ui.loading && ui.comments.isEmpty()) {
             Text(
                 "Noch keine Kommentare auf den Relays.",
                 fontSize = AutoDrive.BODY_SP.sp,

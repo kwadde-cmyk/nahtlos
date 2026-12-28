@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.jenz.nahtlos.core.Payments
 import de.jenz.nahtlos.feed.PodrollNames
+import de.jenz.nahtlos.wallet.BoostText
 
 enum class DossierTab(val label: String) {
     Notes("Shownotes"),
@@ -65,7 +66,9 @@ fun EpisodeDossier(
     onSubscribe: (String) -> Unit,
     onUseEnclosure: (String) -> Unit,
     defaultSats: Long = 210,
-    onBoost: (Long) -> Unit = {},
+    episodeKey: String? = null,
+    boostMessageReset: Int = 0,
+    onBoost: (Long, String) -> Unit = { _, _ -> },
     onOpenBoosts: () -> Unit = {},
     comments: @Composable () -> Unit = {},
 ) {
@@ -75,7 +78,15 @@ fun EpisodeDossier(
         DossierTab.Transcript -> TranscriptTab(details, positionMs, onSeek)
         DossierTab.People -> PeopleTab(details)
         DossierTab.Nostr -> comments()
-        DossierTab.Boost -> SupportTab(details, onSubscribe, defaultSats, onBoost, onOpenBoosts)
+        DossierTab.Boost -> SupportTab(
+            details,
+            onSubscribe,
+            defaultSats,
+            episodeKey,
+            boostMessageReset,
+            onBoost,
+            onOpenBoosts,
+        )
     }
 }
 
@@ -224,12 +235,15 @@ private fun SupportTab(
     details: EpisodeDetails,
     onSubscribe: (String) -> Unit,
     defaultSats: Long,
-    onBoost: (Long) -> Unit,
+    episodeKey: String?,
+    boostMessageReset: Int,
+    onBoost: (Long, String) -> Unit,
     onOpenBoosts: () -> Unit,
 ) {
     val chrome = LocalChrome.current
     val context = LocalContext.current
     var amountText by remember(defaultSats) { mutableStateOf(defaultSats.toString()) }
+    var boostMessage by remember(episodeKey, boostMessageReset) { mutableStateOf("") }
     val amount = amountText.toLongOrNull()
     val amountValid = amount != null && amount > 0
     if (details.funding.isEmpty() && details.value.isEmpty() && details.podroll.isEmpty()) {
@@ -274,9 +288,16 @@ private fun SupportTab(
                 colors = chromeFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
+            OutlinedTextField(
+                value = boostMessage,
+                onValueChange = { boostMessage = it.take(BoostText.MESSAGE_MAX) },
+                label = { Text("Nachricht (optional)") },
+                colors = chromeFieldColors(),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
             FrameButton(
                 if (amountValid) "$amount sats boosten" else "Boost senden",
-                onClick = { if (amountValid) onBoost(amount!!) },
+                onClick = { if (amountValid) onBoost(amount!!, boostMessage) },
                 enabled = amountValid,
                 primary = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

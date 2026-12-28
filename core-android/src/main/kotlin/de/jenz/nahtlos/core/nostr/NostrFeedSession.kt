@@ -17,6 +17,7 @@ data class NostrFeedState(
     val episodeZaps: Long = 0,
     val loadedGuid: String = "",
     val boundGuid: String = "",
+    val loading: Boolean = false,
 )
 
 /**
@@ -60,25 +61,31 @@ class NostrFeedSession(
     }
 
     private fun startFetch(guid: String, gen: Int) {
+        _state.value = _state.value.copy(loading = true)
         loadJob = scope.launch {
             val loaded = try {
                 fetch(guid)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                if (gen == generation && guid == _state.value.boundGuid) {
+                if (isCurrentLoad(gen, guid)) {
+                    _state.value = _state.value.copy(loading = false)
                     onLoadError?.invoke(error)
                 }
                 return@launch
             }
-            if (gen != generation || guid != _state.value.boundGuid) return@launch
+            if (!isCurrentLoad(gen, guid)) return@launch
             _state.value = _state.value.copy(
                 comments = loaded.thread.comments,
                 authors = loaded.authors,
                 episodeLikes = loaded.thread.episodeLikes,
                 episodeZaps = loaded.thread.episodeZaps,
                 loadedGuid = guid,
+                loading = false,
             )
         }
     }
+
+    private fun isCurrentLoad(gen: Int, guid: String): Boolean =
+        gen == generation && guid == _state.value.boundGuid
 }
