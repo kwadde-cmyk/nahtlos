@@ -84,6 +84,7 @@ fun WalletSection(
                 onValueChange = { link = it.trim() },
                 label = { Text("NWC-Link") },
                 visualTransformation = PasswordVisualTransformation(),
+                colors = chromeFieldColors(),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             if (scan && camera) {
@@ -94,20 +95,28 @@ fun WalletSection(
                     }
                 })
             }
-            TextButton(onClick = {
-                if (camera) scan = !scan else permission.launch(Manifest.permission.CAMERA)
-            }) { Text(if (scan) "Scanner schließen" else "QR scannen") }
-            Button(
+            FrameButton(
+                if (scan) "Scanner schließen" else "QR scannen",
+                onClick = {
+                    if (camera) scan = !scan else permission.launch(Manifest.permission.CAMERA)
+                },
+                primary = false,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            FrameButton(
+                "Verbinden",
                 onClick = { viewModel.connect(link) },
                 enabled = !state.busy && link.startsWith("nostr+walletconnect://"),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Verbinden") }
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
         } else {
-            OutlinedButton(
+            FrameButton(
+                "Trennen",
                 onClick = { viewModel.disconnect() },
                 enabled = !state.busy,
+                primary = false,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) { Text("Trennen") }
+            )
         }
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         WalletHandoff(stored = state.connected)
@@ -116,6 +125,7 @@ fun WalletSection(
             onValueChange = { sender = it.take(40) },
             label = { Text("Absendername") },
             singleLine = true,
+            colors = chromeFieldColors(),
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
         Text(
@@ -128,18 +138,25 @@ fun WalletSection(
             onValueChange = { defaultSats = it.filter { char -> char.isDigit() }.take(7) },
             label = { Text("Standard-Boost in Sats") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            colors = chromeFieldColors(),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
         OutlinedTextField(
             value = budget,
             onValueChange = { budget = it.filter { char -> char.isDigit() }.take(8) },
             label = { Text("Tagesbudget in Sats") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            colors = chromeFieldColors(),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
-        TextButton(onClick = {
-            viewModel.saveLimits(sender, defaultSats.toLongOrNull() ?: 210, budget.toLongOrNull() ?: 5000)
-        }) { Text("Beträge speichern") }
+        FrameButton(
+            "Beträge speichern",
+            onClick = {
+                viewModel.saveLimits(sender, defaultSats.toLongOrNull() ?: 210, budget.toLongOrNull() ?: 5000)
+            },
+            primary = false,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
         Text("Kurztexte fürs Auto", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
         Text(
             "Eine Zeile pro Text. Im Auto füllen sie das Kommentarfeld, auch während der Fahrt. Freitext bleibt immer möglich.",
@@ -150,22 +167,22 @@ fun WalletSection(
             value = phrases,
             onValueChange = { phrases = it.take(400) },
             label = { Text("Kurztexte") },
+            colors = chromeFieldColors(),
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Boost auch als Nostr-Kommentar", modifier = Modifier.weight(1f))
-            Switch(checked = nostrBoost, onCheckedChange = { nostrBoost = it })
-        }
+        FrameSwitchRow(
+            label = "Boost auch als Nostr-Kommentar",
+            checked = nostrBoost,
+            onCheckedChange = { nostrBoost = it },
+            modifier = Modifier.padding(top = 8.dp),
+        )
         Text(
             "Nur wenn der Schalter an ist. Die Nachricht geht als Kommentar der Folge über die bestehende Signatur. Ohne Nachricht wird nichts veröffentlicht.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
-        TextButton(onClick = { viewModel.saveBoostPrefs(phrases, nostrBoost) }) { Text("Kurztexte speichern") }
-        TextButton(onClick = onOpenHistory, modifier = Modifier.padding(top = 8.dp)) { Text("Boost-Verlauf") }
+        FrameButton("Kurztexte speichern", onClick = { viewModel.saveBoostPrefs(phrases, nostrBoost) }, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        FrameButton("Boost-Verlauf", onClick = onOpenHistory, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         if (state.history.isNotEmpty()) {
             Text("Letzte Zahlungen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
             state.history.take(12).forEach { payment ->
@@ -221,6 +238,7 @@ private fun WalletHandoff(stored: Boolean, viewModel: WalletHandoffViewModel = h
             onValueChange = { other = it.trim() },
             label = { Text(if (stored) "Andere Verbindung, sonst die hier gespeicherte" else "NWC-Link fürs Auto") },
             visualTransformation = PasswordVisualTransformation(),
+            colors = chromeFieldColors(),
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
         if (scan && camera) {
@@ -235,20 +253,26 @@ private fun WalletHandoff(stored: Boolean, viewModel: WalletHandoffViewModel = h
                 }
             })
         }
-        TextButton(onClick = {
-            if (camera) scan = !scan else permission.launch(Manifest.permission.CAMERA)
-        }) { Text(if (scan) "Scanner schließen" else "QR scannen") }
+        FrameButton(
+            if (scan) "Scanner schließen" else "QR scannen",
+            onClick = {
+                if (camera) scan = !scan else permission.launch(Manifest.permission.CAMERA)
+            },
+            primary = false,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
         if (offer != null) {
             Text(
                 "Code ${offer.fingerprint}. Nur senden, wenn das Auto denselben zeigt.",
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        Button(
+        FrameButton(
+            "Codes stimmen überein, senden",
             onClick = { viewModel.send(qr, other, confirmed = offer != null) },
             enabled = offer != null && (stored || other.startsWith("nostr+walletconnect://")),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Codes stimmen überein, senden") }
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
         if (message.isNotBlank()) {
             Text(message, modifier = Modifier.padding(top = 8.dp))
         }

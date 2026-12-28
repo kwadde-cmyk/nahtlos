@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -68,7 +69,9 @@ class PlaylistViewModel @Inject constructor(
     private val commands: EpisodeCommands,
     downloadsStore: DownloadStore,
     settingsStore: SettingsStore,
+    player: de.jenz.nahtlos.core.playback.PlayerConnection,
 ) : ViewModel() {
+    val playback = player.state
     val settings = settingsStore.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), settingsStore.read())
     private val _undo = MutableSharedFlow<Reversible>(extraBufferCapacity = 1)
     val undo = _undo.asSharedFlow()
@@ -120,6 +123,8 @@ fun PlaylistScreen(
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val transfers by viewModel.transfers.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
+    val chrome = LocalChrome.current
     val horizonDays = EpisodeHorizon.fromId(settings.episodeHorizonId).days ?: 28
     val selection = rememberSelection()
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
@@ -132,14 +137,12 @@ fun PlaylistScreen(
     var showPicker by remember { mutableStateOf(false) }
     val picker = rememberDatePickerState(initialSelectedDateMillis = since)
     Scaffold(
+        containerColor = chrome.page,
         topBar = {
-            TopAppBar(
-                title = { Text("Playlist") },
-                navigationIcon = {
-                    LabeledIconButton(label = "Zurück", onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
-                    }
-                },
+            FrameTopBar(
+                title = "Playlist",
+                onBack = onBack,
+                back = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück", tint = chrome.onPage) },
             )
         },
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
@@ -184,43 +187,42 @@ fun PlaylistScreen(
             }
         }
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text(
-                    "Alle neuen Folgen der Abos seit einem Datum. Die Reihenfolge geht mit aufs Auto, und nach dem Ende startet die nächste Folge.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = { showPicker = true }) {
-                    Text("Seit ${formatDate(since)}")
-                }
-                notice?.let { text ->
-                    Text(text, modifier = Modifier.padding(top = 4.dp))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { viewModel.generate(since) }) { Text("Erzeugen") }
-                    TextButton(onClick = viewModel::refresh) { Text("Neue Folgen dazu") }
-                    TextButton(onClick = viewModel::toggleSort) {
-                        Text(if (playlist.sort == PlaylistSort.OLDEST_FIRST) "Älteste zuerst" else "Neueste zuerst")
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                FrameCard(Modifier.fillMaxWidth()) {
+                    Text(
+                        "Alle neuen Folgen der Abos seit einem Datum. Die Reihenfolge geht mit aufs Auto, und nach dem Ende startet die nächste Folge.",
+                        color = chrome.muted,
+                    )
+                    FrameButton("Seit ${formatDate(since)}", onClick = { showPicker = true }, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                    notice?.let { text ->
+                        Text(text, color = chrome.onPage, modifier = Modifier.padding(top = 8.dp))
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Fertige Folgen aus der Playlist nehmen", modifier = Modifier.weight(1f))
-                    Switch(
-                        checked = playlist.removeWhenFinished,
-                        onCheckedChange = viewModel::setRemoveWhenFinished,
+                    FrameButton("Erzeugen", onClick = { viewModel.generate(since) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                    FrameButton("Neue Folgen dazu", onClick = viewModel::refresh, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    FrameButton(
+                        if (playlist.sort == PlaylistSort.OLDEST_FIRST) "Älteste zuerst" else "Neueste zuerst",
+                        onClick = viewModel::toggleSort,
+                        primary = false,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
                 }
+                FrameSwitchRow(
+                    label = "Fertige Folgen aus der Playlist nehmen",
+                    checked = playlist.removeWhenFinished,
+                    onCheckedChange = viewModel::setRemoveWhenFinished,
+                )
                 if (order.isEmpty()) {
                     Text(
                         "Noch keine Folgen. Wähle ein Datum und tippe auf „Erzeugen“, oder öffne einen Podcast und nimm eine Folge in die Playlist. Langes Drücken wählt mehrere.",
-                        modifier = Modifier.padding(top = 12.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                        color = chrome.muted,
                     )
                 } else {
                     Text(
                         "Am Griff links ziehen sortiert. Langes Drücken startet die Auswahl, dann erscheinen die passenden Aktionen als Icons.",
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = chrome.muted,
                     )
                 }
             }
@@ -234,6 +236,8 @@ fun PlaylistScreen(
                                     if (selection.active) selection.toggle(item.episodeKey) else onPlay(item.episodeKey)
                                 },
                                 onLongPress = { selection.start(item.episodeKey) },
+                                playing = item.episodeKey == playback.episodeKey,
+                                modifier = Modifier.padding(horizontal = 16.dp),
                             ) {
                                 Row(
                                     Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -262,10 +266,10 @@ fun PlaylistScreen(
                                             .padding(12.dp),
                                     )
                                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                                        Text(item.title.ifBlank { item.episodeKey }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(item.title.ifBlank { item.episodeKey }, maxLines = 2, overflow = TextOverflow.Ellipsis, color = chrome.onPage)
                                         Text(
                                             listOf(item.podcastTitle, formatDate(item.publishedAt)).filter { it.isNotBlank() }.joinToString(" · "),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = chrome.muted,
                                             style = MaterialTheme.typography.bodySmall,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -298,14 +302,14 @@ fun PlaylistScreen(
         DatePickerDialog(
             onDismissRequest = { showPicker = false },
             confirmButton = {
-                TextButton(onClick = {
+                FrameButton("Übernehmen", onClick = {
                     picker.selectedDateMillis?.let { selected ->
                         since = PlaylistClock.fromPickerUtc(selected)
                     }
                     showPicker = false
-                }) { Text("Übernehmen") }
+                }, modifier = Modifier.widthIn(min = 140.dp))
             },
-            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Abbrechen") } },
+            dismissButton = { FrameButton("Abbrechen", onClick = { showPicker = false }, primary = false, modifier = Modifier.widthIn(min = 130.dp)) },
         ) {
             DatePicker(state = picker)
         }

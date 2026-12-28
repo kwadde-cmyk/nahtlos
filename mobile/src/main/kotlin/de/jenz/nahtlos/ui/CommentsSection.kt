@@ -94,15 +94,18 @@ fun CommentsSection(
                 value = text,
                 onValueChange = { text = it.take(2_000) },
                 label = { Text("Kommentar") },
+                colors = chromeFieldColors(),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
-            TextButton(
+            FrameButton(
+                "Senden",
                 enabled = text.isNotBlank() && !ui.busy,
                 onClick = {
                     viewModel.comment(episodeGuid, podcastGuid, showTitle, episodeTitle, page, text)
                     text = ""
                 },
-            ) { Text("Senden") }
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
         }
         val notice = ui.notice
         if (notice.startsWith("Zap gesendet") || notice.startsWith("Zap unklar")) {

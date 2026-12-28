@@ -71,9 +71,7 @@ import kotlinx.coroutines.withContext
 private fun HorizonChoices(selected: String, onSelect: (String) -> Unit) {
     FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         EpisodeHorizon.entries.forEach { option ->
-            TextButton(onClick = { onSelect(option.id) }) {
-                Text(if (option.id == selected) "● ${option.label}" else option.label)
-            }
+            FrameChip(option.label, selected = option.id == selected, onClick = { onSelect(option.id) })
         }
     }
 }
@@ -104,6 +102,9 @@ fun SettingsScreen(
     var playbackLog by remember { mutableStateOf<String?>(null) }
     val remote by viewModel.remoteDiagnose.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val themeViewModel: ThemeViewModel = hiltViewModel()
+    val themeMode by themeViewModel.mode.collectAsStateWithLifecycle()
+    val chrome = LocalChrome.current
     LaunchedEffect(Unit) {
         crash = withContext(Dispatchers.IO) { CrashLog.read(context) }
         diagnose = withContext(Dispatchers.IO) { AppLog.read(context) }
@@ -113,27 +114,51 @@ fun SettingsScreen(
         viewModel.notice.collectLatest { message -> snackbar.showSnackbar(message) }
     }
     Scaffold(
+        containerColor = chrome.page,
         topBar = {
-            TopAppBar(
-                title = { Text(if (wide) "Nahtlos Auto" else "Einstellungen") },
-                navigationIcon = {
-                    if (!wide) {
-                        LabeledIconButton(label = "Zurück", onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
-                        }
-                    }
+            FrameTopBar(
+                title = if (wide) "Nahtlos Auto" else "Einstellungen",
+                onBack = if (!wide) onBack else null,
+                back = if (!wide) {
+                    { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück", tint = chrome.onPage) }
+                } else {
+                    null
                 },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
+            FrameCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()) {
+                Text("Darstellung", style = MaterialTheme.typography.titleMedium, color = chrome.onPage)
+                Text(
+                    "Hell bleibt erhalten. Folge dem System oder wähle Hell bzw. Dunkel.",
+                    color = chrome.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+                )
+                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { option ->
+                        FrameChip(
+                            option.label,
+                            selected = themeMode == option,
+                            onClick = { themeViewModel.setMode(option) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            ScrollableTabRow(
+                selectedTabIndex = tab,
+                edgePadding = 8.dp,
+                containerColor = chrome.page,
+                contentColor = chrome.accent,
+            ) {
                 tabs.forEachIndexed { index, title ->
                     Tab(
                         selected = tab == index,
                         onClick = { tab = index },
-                        text = { Text(title, fontSize = 13.sp) },
+                        text = { Text(title, fontSize = 13.sp, color = if (tab == index) chrome.accent else chrome.muted) },
                     )
                 }
             }
@@ -226,6 +251,7 @@ private fun SyncTabContent(
         label = { Text("Server-URL") },
         placeholder = { Text("http://192.168.1.20:8787") },
         singleLine = true,
+        colors = chromeFieldColors(),
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
     )
     OutlinedTextField(
@@ -234,6 +260,7 @@ private fun SyncTabContent(
         label = { Text("Token") },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
+        colors = chromeFieldColors(),
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     )
     if (url.isNotBlank() && !url.trim().startsWith("http://") && !url.trim().startsWith("https://")) {
@@ -249,10 +276,10 @@ private fun SyncTabContent(
         Text(state.deviceId.ifBlank { "…" }, fontFamily = FontFamily.Monospace)
     }
     if (!wide) {
-        TextButton(onClick = {
+            FrameButton("ID kopieren", onClick = {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("Geräte-ID", state.deviceId))
-        }) { Text("ID kopieren") }
+        }, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
     }
     Text(
         "Zuletzt synchronisiert: ${formatSyncTime(state.lastSyncAt)}" +
@@ -264,24 +291,24 @@ private fun SyncTabContent(
         Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
     }
     Spacer(Modifier.height(16.dp))
-    Button(
+    FrameButton(
+        if (state.syncing) "Synchronisiert …" else "Speichern und synchronisieren",
         onClick = {
             viewModel.syncNow(url, token, buffer, unmetered, limit.toIntOrNull() ?: 2048, deleteHours.toIntOrNull() ?: 24)
         },
-        modifier = Modifier.fillMaxWidth().height(if (wide) 64.dp else 52.dp),
-    ) { Text(if (state.syncing) "Synchronisiert …" else "Speichern und synchronisieren") }
+        modifier = Modifier.fillMaxWidth(),
+    )
     Spacer(Modifier.height(10.dp))
-    OutlinedButton(
+    FrameButton(
+        "Verbindung prüfen",
         onClick = {
             viewModel.test(url, token, buffer, unmetered, limit.toIntOrNull() ?: 2048, deleteHours.toIntOrNull() ?: 24)
         },
-        modifier = Modifier.fillMaxWidth().height(if (wide) 64.dp else 52.dp),
-    ) { Text("Verbindung prüfen") }
+        primary = false,
+        modifier = Modifier.fillMaxWidth(),
+    )
     Spacer(Modifier.height(10.dp))
-    OutlinedButton(
-        onClick = onOpenPairing,
-        modifier = Modifier.fillMaxWidth().height(if (wide) 64.dp else 52.dp),
-    ) { Text("Auto koppeln") }
+    FrameButton("Auto koppeln", onClick = onOpenPairing, primary = false, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(20.dp))
     Text(
         "Im Auto reicht dieselbe URL und dasselbe Token. Ohne Eintrag bleibt der Browse-Baum leer und bietet „Server einrichten“ an.",
@@ -313,10 +340,7 @@ private fun WalletTabContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Button(
-            onClick = onOpenBoosts,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-        ) { Text("Boost-Verlauf") }
+        FrameButton("Boost-Verlauf", onClick = onOpenBoosts, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }
 
@@ -375,6 +399,7 @@ private fun PlaybackTabContent(
         onValueChange = { indexKey = it },
         label = { Text("API-Key") },
         singleLine = true,
+        colors = chromeFieldColors(),
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     )
     OutlinedTextField(
@@ -383,45 +408,53 @@ private fun PlaybackTabContent(
         label = { Text("API-Secret") },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
+        colors = chromeFieldColors(),
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     )
-    TextButton(onClick = { viewModel.saveIndex(indexKey, indexSecret) }) { Text("Schlüssel speichern") }
+    FrameButton("Schlüssel speichern", onClick = { viewModel.saveIndex(indexKey, indexSecret) }, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
     Text("Wiedergabe", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
     Text(
         "Tempo ${"%.1f".format(state.playbackSpeed)}×, Sprung zurück ${state.skipBackSec}s, vor ${state.skipForwardSec}s. Pro Podcast lässt sich das im Player überschreiben.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
     )
-    Row {
-        TextButton(onClick = { viewModel.nudgeSpeed(-1) }) { Text("Langsamer") }
-        TextButton(onClick = { viewModel.nudgeSpeed(1) }) { Text("Schneller") }
-        TextButton(onClick = { viewModel.nudgeSkip(back = true, delta = -5) }) { Text("−5s zurück") }
-        TextButton(onClick = { viewModel.nudgeSkip(back = false, delta = 5) }) { Text("+5s vor") }
+    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+        FrameChip("Langsamer", selected = false, onClick = { viewModel.nudgeSpeed(-1) })
+        FrameChip("Schneller", selected = false, onClick = { viewModel.nudgeSpeed(1) })
     }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Downloads nur ohne Mobilfunk", modifier = Modifier.weight(1f))
-        Switch(checked = unmetered, onCheckedChange = onUnmetered)
+    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+        FrameChip("−5s zurück", selected = false, onClick = { viewModel.nudgeSkip(back = true, delta = -5) })
+        FrameChip("+5s vor", selected = false, onClick = { viewModel.nudgeSkip(back = false, delta = 5) })
     }
+    FrameSwitchRow(
+        label = "Downloads nur ohne Mobilfunk",
+        checked = unmetered,
+        onCheckedChange = onUnmetered,
+        modifier = Modifier.padding(top = 8.dp),
+    )
     OutlinedTextField(
         value = limit,
         onValueChange = { onLimit(it.filter { char -> char.isDigit() }.take(6)) },
         label = { Text("Speicherlimit (MB)") },
         singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
+        colors = chromeFieldColors(),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     )
     OutlinedTextField(
         value = deleteHours,
         onValueChange = { onDeleteHours(it.filter { char -> char.isDigit() }.take(4)) },
         label = { Text("Gespieltes löschen nach Stunden") },
         singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
+        colors = chromeFieldColors(),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     )
-    Button(
+    FrameButton(
+        "Wiedergabe speichern",
         onClick = {
             viewModel.save(url, token, buffer, unmetered, limit.toIntOrNull() ?: 2048, deleteHours.toIntOrNull() ?: 24)
         },
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-    ) { Text("Wiedergabe speichern") }
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -448,37 +481,31 @@ private fun LogsTabContent(
         modifier = Modifier.padding(top = 8.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
     ) {
-        TextButton(
-            onClick = {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "Nahtlos Diagnose")
-                    putExtra(Intent.EXTRA_TEXT, shareReport ?: playbackLog.orEmpty())
-                }
-                context.startActivity(Intent.createChooser(send, "Diagnose teilen"))
-            },
-            enabled = shareReport != null,
-        ) { Text("Teilen") }
-        TextButton(
-            onClick = {
-                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                clipboard?.setPrimaryClip(ClipData.newPlainText("Nahtlos Diagnose", shareReport ?: playbackLog.orEmpty()))
-            },
-            enabled = shareReport != null,
-        ) { Text("Kopieren") }
-        TextButton(onClick = viewModel::pullDiagnose) { Text("Vom Auto holen") }
+        FrameChip("Teilen", selected = false, onClick = {
+            if (shareReport == null) return@FrameChip
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Nahtlos Diagnose")
+                putExtra(Intent.EXTRA_TEXT, shareReport ?: playbackLog.orEmpty())
+            }
+            context.startActivity(Intent.createChooser(send, "Diagnose teilen"))
+        })
+        FrameChip("Kopieren", selected = false, onClick = {
+            if (shareReport == null) return@FrameChip
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Nahtlos Diagnose", shareReport ?: playbackLog.orEmpty()))
+        })
+        FrameChip("Vom Auto holen", selected = false, onClick = viewModel::pullDiagnose)
         if (report != null) {
-            TextButton(onClick = { viewModel.pushDiagnose(report) }) { Text("Auf den Server") }
+            FrameChip("Auf den Server", selected = false, onClick = { viewModel.pushDiagnose(report) })
         }
-        TextButton(
-            onClick = {
-                AppLog.clear(context)
-                CrashLog.clear(context)
-                PlaybackLog.clear(context)
-                onCleared()
-            },
-            enabled = shareReport != null,
-        ) { Text("Löschen") }
+        FrameChip("Löschen", selected = false, onClick = {
+            if (shareReport == null) return@FrameChip
+            AppLog.clear(context)
+            CrashLog.clear(context)
+            PlaybackLog.clear(context)
+            onCleared()
+        })
     }
     Text("Diagnose", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
     Text(

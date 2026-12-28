@@ -155,15 +155,14 @@ fun PairScreen(onBack: () -> Unit, viewModel: PairViewModel = hiltViewModel()) {
         cameraGranted = granted
         showCamera = granted
     }
+    val chrome = LocalChrome.current
     Scaffold(
+        containerColor = chrome.page,
         topBar = {
-            TopAppBar(
-                title = { Text("Auto koppeln") },
-                navigationIcon = {
-                    LabeledIconButton(label = "Zurück", onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
-                    }
-                },
+            FrameTopBar(
+                title = "Auto koppeln",
+                onBack = onBack,
+                back = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück", tint = chrome.onPage) },
             )
         },
     ) { padding ->
@@ -172,16 +171,21 @@ fun PairScreen(onBack: () -> Unit, viewModel: PairViewModel = hiltViewModel()) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             if (!ui.configured) {
-                Text("Zuerst in den Einstellungen die Server-Adresse und das Token speichern. Danach kann das Handy das Auto freigeben.")
+                FrameCard(Modifier.fillMaxWidth()) {
+                    Text("Zuerst in den Einstellungen die Server-Adresse und das Token speichern. Danach kann das Handy das Auto freigeben.", color = chrome.onPage)
+                }
                 return@Column
             }
-            Text(
-                "Im Auto „Mit Handy verbinden“ öffnen. Den QR-Code scannen oder den Code abtippen. Das Auto bekommt einen eigenen Token, das Admin-Token bleibt am Server.",
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            FrameCard(Modifier.fillMaxWidth()) {
+                Text(
+                    "Im Auto „Mit Handy verbinden“ öffnen. Den QR-Code scannen oder den Code abtippen. Das Auto bekommt einen eigenen Token, das Admin-Token bleibt am Server.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = chrome.onPage,
+                )
+            }
             Spacer(Modifier.height(16.dp))
             if (showCamera && cameraGranted) {
                 QrScanner(onResult = { value ->
@@ -192,12 +196,14 @@ fun PairScreen(onBack: () -> Unit, viewModel: PairViewModel = hiltViewModel()) {
                 })
                 Spacer(Modifier.height(8.dp))
             }
-            OutlinedButton(
+            FrameButton(
+                if (showCamera && cameraGranted) "Kamera aus" else "QR-Code scannen",
                 onClick = {
                     if (cameraGranted) showCamera = !showCamera else permission.launch(Manifest.permission.CAMERA)
                 },
+                primary = false,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (showCamera && cameraGranted) "Kamera aus" else "QR-Code scannen") }
+            )
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = code,
@@ -205,40 +211,45 @@ fun PairScreen(onBack: () -> Unit, viewModel: PairViewModel = hiltViewModel()) {
                 label = { Text("Code") },
                 placeholder = { Text("K7P-4QX") },
                 singleLine = true,
+                colors = chromeFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
-            Button(
+            FrameButton(
+                if (ui.busy) "Freigabe läuft …" else "Auto freigeben",
                 onClick = { viewModel.approve(code) },
                 enabled = !ui.busy && code.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text(if (ui.busy) "Freigabe läuft …" else "Auto freigeben") }
+                modifier = Modifier.fillMaxWidth(),
+            )
             ui.message?.let { message ->
-                Text(message, modifier = Modifier.padding(top = 12.dp))
+                Text(message, color = chrome.onPage, modifier = Modifier.padding(top = 12.dp))
             }
             Spacer(Modifier.height(24.dp))
-            Text("Geräte", style = MaterialTheme.typography.titleMedium)
+            Text("Geräte", style = MaterialTheme.typography.titleMedium, color = chrome.onPage)
             if (ui.devices.isEmpty()) {
                 Text(
                     "Noch kein Gerät angemeldet.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = chrome.muted,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
             ui.devices.forEach { device ->
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            if (device.id == ui.selfId) "${device.name} (dieses Handy)" else device.name,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            if (device.revoked) "gesperrt" else "aktiv",
-                            color = if (device.revoked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (!device.revoked && device.id != ui.selfId) {
-                        TextButton(onClick = { viewModel.revoke(device.id) }) { Text("Sperren") }
+                FrameCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (device.id == ui.selfId) "${device.name} (dieses Handy)" else device.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = chrome.onPage,
+                            )
+                            Text(
+                                if (device.revoked) "gesperrt" else "aktiv",
+                                color = if (device.revoked) chrome.error else chrome.muted,
+                            )
+                        }
+                        if (!device.revoked && device.id != ui.selfId) {
+                            FrameChip("Sperren", selected = false, onClick = { viewModel.revoke(device.id) })
+                        }
                     }
                 }
             }

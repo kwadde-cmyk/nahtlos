@@ -69,9 +69,10 @@ fun BoostDialog(
     } else {
         emptyList()
     }
+    val chrome = LocalChrome.current
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        containerColor = chrome.card,
     ) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text(
@@ -118,12 +119,13 @@ fun BoostDialog(
                         Surface(
                             modifier = Modifier.padding(end = 8.dp, bottom = 8.dp).clickable { amountText = suggestion.toString() },
                             shape = RoundedCornerShape(24.dp),
-                            color = if (chosen) HoppOrange else MaterialTheme.colorScheme.secondaryContainer,
+                            color = if (chosen) chrome.cardSelected else chrome.tile,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) chrome.accent else chrome.frameSoft),
                         ) {
                             Text(
                                 "$suggestion",
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                color = if (chosen) Color(0xFF1A0E00) else MaterialTheme.colorScheme.onSurface,
+                                color = if (chosen) chrome.accent else chrome.onPage,
                             )
                         }
                     }
@@ -133,12 +135,14 @@ fun BoostDialog(
                     onValueChange = { amountText = it.filter { char -> char.isDigit() }.take(7) },
                     label = { Text("Sats") },
                     singleLine = true,
+                    colors = chromeFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = message,
                     onValueChange = { message = it.take(BoostText.MESSAGE_MAX) },
                     label = { Text("Nachricht (optional)") },
+                    colors = chromeFieldColors(),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
                 Text(
@@ -151,6 +155,7 @@ fun BoostDialog(
                     onValueChange = { sender = it.take(BoostText.SENDER_MAX) },
                     label = { Text("Dein Name (optional)") },
                     singleLine = true,
+                    colors = chromeFieldColors(),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
                 if (shares.isEmpty()) {
@@ -179,12 +184,13 @@ fun BoostDialog(
                 }
             }
             if (result != null || !wallet.connected) {
-                TextButton(onClick = onDismiss, modifier = Modifier.padding(top = 12.dp)) { Text("Schließen") }
+                FrameButton("Schließen", onClick = onDismiss, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
             } else {
-                Button(
+                FrameButton(
+                    "${amount ?: 0} sats boosten",
                     enabled = !busy && !armed && amount != null && shares.isNotEmpty() && shares.sumOf { it.sats } == amount,
                     onClick = {
-                        if (!BoostSync.acceptTap(armed || busy)) return@Button
+                        if (!BoostSync.acceptTap(armed || busy)) return@FrameButton
                         armed = true
                         onSend(
                             BoostInput(
@@ -197,17 +203,15 @@ fun BoostDialog(
                                 episodeRecipients = episodeRecipients,
                                 timeSplits = timeSplits,
                                 channelRecipients = channelRecipients,
-                                amountSats = amount ?: return@Button,
+                                amountSats = amount ?: return@FrameButton,
                                 message = message,
                                 senderName = sender,
                             ),
                         )
                     },
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(56.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = HoppOrange, contentColor = Color(0xFF1A0E00)),
-                ) { Text("${amount ?: 0} sats boosten") }
-                TextButton(enabled = !busy, onClick = onDismiss) { Text("Abbrechen") }
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                )
+                FrameButton("Abbrechen", enabled = !busy, onClick = onDismiss, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
     }
