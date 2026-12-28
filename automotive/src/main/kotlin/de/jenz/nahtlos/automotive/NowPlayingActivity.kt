@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -174,6 +175,7 @@ private fun NowPlaying(
             notes = ""
             episodeGuid = null
             people = emptyList()
+            nostr.load(null)
             return@LaunchedEffect
         }
         val episode = feeds.getEpisode(key)
@@ -186,7 +188,7 @@ private fun NowPlaying(
         page = podcast?.link?.takeIf { it.startsWith("http") }
         zapAddress = lightningAddress(extra?.value.orEmpty(), podcast?.valueRecipients().orEmpty())
         people = episode?.persons().orEmpty().ifEmpty { podcast?.persons().orEmpty() }
-        episodeGuid?.let { nostr.load(it) }
+        nostr.load(episodeGuid)
         chapters = runCatching { feeds.ensureChapters(key) }.getOrDefault(emptyList())
     }
     var sending by remember { mutableStateOf(false) }
@@ -202,7 +204,7 @@ private fun NowPlaying(
         val activeMenu = menuFromKey(AutoDrive.visibleMenu(openMenu?.name, landscape))
         LaunchedEffect(activeMenu, episodeGuid) {
             if (activeMenu == CarMenu.Support) {
-                episodeGuid?.let { nostr.load(it) }
+                nostr.load(episodeGuid, force = true)
             }
         }
         LaunchedEffect(boosts) {
@@ -266,6 +268,7 @@ private fun NowPlaying(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (
+                        (text == nostrUi.notice && nostrUi.noticeIsError) ||
                         text.startsWith(BoostSync.OUTCOME_FAIL) ||
                         text.startsWith("Eine Zahlung") ||
                         text.startsWith("Zap nicht") ||
@@ -679,7 +682,13 @@ private fun MenuButtons(
         MenuCard("Personen", selected == CarMenu.People, Icons.Outlined.Person, Modifier.weight(1f)) {
             onMenuTap(CarMenu.People)
         }
-        MenuCard("Nostr", selected == CarMenu.Support, icon = null, modifier = Modifier.weight(1f), wordmark = "Nostr") {
+        MenuCard(
+            "Nostr",
+            selected == CarMenu.Support,
+            icon = null,
+            modifier = Modifier.weight(1f),
+            iconDrawable = de.jenz.nahtlos.core.R.drawable.ic_nostr_ostrich,
+        ) {
             onMenuTap(CarMenu.Support)
         }
         if (Payments.enabled) {
@@ -882,7 +891,7 @@ private fun MenuCard(
     selected: Boolean,
     icon: ImageVector?,
     modifier: Modifier = Modifier,
-    wordmark: String? = null,
+    iconDrawable: Int? = null,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -900,13 +909,12 @@ private fun MenuCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            if (wordmark != null) {
-                Text(
-                    wordmark,
-                    color = HoppOrange,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+            if (iconDrawable != null) {
+                Icon(
+                    painter = painterResource(iconDrawable),
+                    contentDescription = label,
+                    modifier = Modifier.size(24.dp),
+                    tint = HoppOrange,
                 )
             } else if (icon != null) {
                 Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp), tint = HoppOrange)

@@ -210,7 +210,6 @@ fun FrameMenuTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: (@Composable () -> Unit)? = null,
-    wordmark: String? = null,
 ) {
     val chrome = LocalChrome.current
     Surface(
@@ -228,9 +227,7 @@ fun FrameMenuTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            if (wordmark != null) {
-                Text(wordmark, color = chrome.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            } else if (icon != null) {
+            if (icon != null) {
                 icon()
             }
             Text(

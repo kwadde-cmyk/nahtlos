@@ -38,9 +38,10 @@ fun CommentsSection(
     viewModel: NostrViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
+    val chrome = LocalChrome.current
     LaunchedEffect(Unit) { viewModel.refresh() }
     LaunchedEffect(episodeGuid) {
-        if (!episodeGuid.isNullOrBlank()) viewModel.load(episodeGuid)
+        viewModel.load(episodeGuid, force = true)
     }
     Column(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 24.dp)) {
         Text("Kommentare", style = MaterialTheme.typography.titleMedium)
@@ -83,7 +84,11 @@ fun CommentsSection(
             Text("Noch keine Kommentare. Fountain-Kommentare erscheinen mit derselben GUID.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (ui.notice.isNotBlank() && !ui.notice.startsWith("Zap gesendet") && !ui.notice.startsWith("Zap unklar")) {
-            Text(ui.notice, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+            Text(
+                ui.notice,
+                color = if (ui.noticeIsError) chrome.error else chrome.accent,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
         ui.comments.forEach { comment ->
             CommentRow(comment, ui, episodeGuid, podcastGuid, showTitle, episodeTitle, viewModel)

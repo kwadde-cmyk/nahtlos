@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -415,7 +416,14 @@ fun PlayerScreen(
                                 selected = tab == DossierTab.Nostr,
                                 onClick = { tab = DossierTab.Nostr },
                                 modifier = Modifier.weight(1f),
-                                wordmark = "Nostr",
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(de.jenz.nahtlos.core.R.drawable.ic_nostr_ostrich),
+                                        contentDescription = "Nostr",
+                                        tint = chrome.accent,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
                             )
                             if (Payments.enabled) {
                                 FrameMenuTile(

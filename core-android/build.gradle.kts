@@ -59,6 +59,7 @@ dependencies {
     implementation(libs.androidx.security)
     implementation(libs.coil)
     testImplementation(libs.kotlin.test.junit5)
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.coroutines.get()}")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${libs.versions.junit.get()}")
     testRuntimeOnly("org.junit.vintage:junit-vintage-engine:${libs.versions.junit.get()}")
     testImplementation("org.robolectric:robolectric:4.14.1")
