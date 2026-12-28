@@ -306,7 +306,6 @@ fun PlaylistScreen(
                 }
             }
         }
-    }
     if (showPicker) {
         DatePickerDialog(
             onDismissRequest = { showPicker = false },
