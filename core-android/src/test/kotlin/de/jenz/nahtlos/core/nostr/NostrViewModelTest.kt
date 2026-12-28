@@ -106,11 +106,13 @@ class NostrViewModelTest {
         assertEquals(0, session.state.value.episodeLikes)
         assertTrue(session.state.value.comments.isEmpty())
         assertEquals("folge-b", session.state.value.boundGuid)
+        assertTrue(session.state.value.loading)
         second.complete(loaded("folge-b", likes = 2, body = "neu"))
         advanceUntilIdle()
         assertEquals(2, session.state.value.episodeLikes)
         assertEquals("neu", session.state.value.comments.single().body)
         assertEquals("folge-b", session.state.value.loadedGuid)
+        assertFalse(session.state.value.loading)
     }
 
     @Test
@@ -130,6 +132,132 @@ class NostrViewModelTest {
         assertEquals(null, error)
         assertEquals("folge-b", session.state.value.loadedGuid)
         assertEquals(1, session.state.value.episodeLikes)
+        assertFalse(session.state.value.loading)
+    }
+
+    @Test
+    fun loadSetsLoadingUntilCurrentJobFinishes() = runTest {
+        val pending = CompletableDeferred<LoadedComments>()
+        val session = NostrFeedSession(this) { pending.await() }
+        assertFalse(session.state.value.loading)
+        session.load("folge-a")
+        assertTrue(session.state.value.loading)
+        runCurrent()
+        assertTrue(session.state.value.loading)
+        pending.complete(loaded("folge-a", likes = 2))
+        advanceUntilIdle()
+        assertFalse(session.state.value.loading)
+        assertEquals("folge-a", session.state.value.loadedGuid)
+        assertEquals(2, session.state.value.episodeLikes)
+    }
+
+    @Test
+    fun loadErrorClearsLoadingForCurrentEpisode() = runTest {
+        val pending = CompletableDeferred<LoadedComments>()
+        val session = NostrFeedSession(this) { pending.await() }
+        var error: String? = null
+        session.onLoadError = { error = it.message }
+        session.load("folge-a")
+        runCurrent()
+        assertTrue(session.state.value.loading)
+        pending.completeExceptionally(IllegalStateException("Relay weg"))
+        advanceUntilIdle()
+        assertEquals("Relay weg", error)
+        assertFalse(session.state.value.loading)
+        assertEquals("", session.state.value.loadedGuid)
+    }
+
+    @Test
+    fun guidChangeKeepsLoadingUntilTheNewLoadFinishes() = runTest {
+        val first = CompletableDeferred<LoadedComments>()
+        val second = CompletableDeferred<LoadedComments>()
+        val session = NostrFeedSession(this) { guid ->
+            if (guid == "folge-a") first.await() else second.await()
+        }
+        session.load("folge-a")
+        runCurrent()
+        assertTrue(session.state.value.loading)
+        session.load("folge-b")
+        assertTrue(session.state.value.loading)
+        assertEquals("folge-b", session.state.value.boundGuid)
+        runCurrent()
+        first.complete(loaded("folge-a", likes = 9, body = "alt"))
+        runCurrent()
+        assertTrue(session.state.value.loading)
+        assertTrue(session.state.value.comments.isEmpty())
+        assertEquals("folge-b", session.state.value.boundGuid)
+        second.complete(loaded("folge-b", likes = 2, body = "neu"))
+        advanceUntilIdle()
+        assertFalse(session.state.value.loading)
+        assertEquals("neu", session.state.value.comments.single().body)
+        assertEquals("folge-b", session.state.value.loadedGuid)
+    }
+
+    @Test
+    fun staleErrorDoesNotClearLoadingOfTheNewLoad() = runTest {
+        val first = CompletableDeferred<LoadedComments>()
+        val second = CompletableDeferred<LoadedComments>()
+        val session = NostrFeedSession(this) { guid ->
+            if (guid == "folge-a") first.await() else second.await()
+        }
+        var error: String? = null
+        session.onLoadError = { error = it.message }
+        session.load("folge-a")
+        runCurrent()
+        session.load("folge-b")
+        runCurrent()
+        first.completeExceptionally(IllegalStateException("Relay weg"))
+        runCurrent()
+        assertEquals(null, error)
+        assertTrue(session.state.value.loading)
+        assertEquals("folge-b", session.state.value.boundGuid)
+        second.complete(loaded("folge-b", likes = 1))
+        advanceUntilIdle()
+        assertFalse(session.state.value.loading)
+        assertEquals("folge-b", session.state.value.loadedGuid)
+    }
+
+    @Test
+    fun forceReloadKeepsCommentsVisibleWhileLoading() = runTest {
+        val first = CompletableDeferred<LoadedComments>()
+        val second = CompletableDeferred<LoadedComments>()
+        var fetches = 0
+        val session = NostrFeedSession(this) {
+            fetches += 1
+            if (fetches == 1) first.await() else second.await()
+        }
+        session.load("folge-a")
+        runCurrent()
+        first.complete(loaded("folge-a", likes = 3, body = "alt"))
+        advanceUntilIdle()
+        assertFalse(session.state.value.loading)
+        assertEquals("alt", session.state.value.comments.single().body)
+
+        session.load("folge-a", force = true)
+        assertTrue(session.state.value.loading)
+        assertEquals("alt", session.state.value.comments.single().body)
+        runCurrent()
+        second.complete(loaded("folge-a", likes = 4, body = "neu"))
+        advanceUntilIdle()
+        assertFalse(session.state.value.loading)
+        assertEquals("neu", session.state.value.comments.single().body)
+        assertEquals(4, session.state.value.episodeLikes)
+    }
+
+    @Test
+    fun blankGuidClearsLoading() = runTest {
+        val pending = CompletableDeferred<LoadedComments>()
+        val session = NostrFeedSession(this) { pending.await() }
+        session.load("folge-a")
+        runCurrent()
+        assertTrue(session.state.value.loading)
+        session.load(null)
+        assertFalse(session.state.value.loading)
+        assertEquals("", session.state.value.boundGuid)
+        pending.complete(loaded("folge-a", likes = 1))
+        runCurrent()
+        assertFalse(session.state.value.loading)
+        assertTrue(session.state.value.comments.isEmpty())
     }
 
     @Test

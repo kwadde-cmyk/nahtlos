@@ -296,6 +296,15 @@ fun PlayerScreen(
     val boostError by walletModel.error.collectAsStateWithLifecycle()
     var boostOpen by remember { mutableStateOf(false) }
     var boostAmountSats by remember { mutableStateOf<Long?>(null) }
+    var boostInitialMessage by remember { mutableStateOf("") }
+    var boostMessageReset by remember { mutableStateOf(0) }
+    LaunchedEffect(boostResult) {
+        val result = boostResult
+        if (result != null && result.lines.none { it.error }) {
+            boostMessageReset += 1
+            boostInitialMessage = ""
+        }
+    }
     var tab by remember { mutableStateOf(DossierTab.Notes) }
     var showMore by remember { mutableStateOf(false) }
     var showTempo by remember { mutableStateOf(false) }
@@ -526,10 +535,13 @@ fun PlayerScreen(
                                     onSubscribe = viewModel::subscribe,
                                     onUseEnclosure = viewModel::useEnclosure,
                                     defaultSats = wallet.defaultSats,
-                                    onBoost = { amount ->
+                                    episodeKey = playback.episodeKey,
+                                    boostMessageReset = boostMessageReset,
+                                    onBoost = { amount, message ->
                                         walletModel.refresh()
                                         walletModel.clearResult()
                                         boostAmountSats = amount
+                                        boostInitialMessage = message
                                         boostOpen = true
                                     },
                                     onOpenBoosts = onOpenBoosts,
@@ -566,6 +578,7 @@ fun PlayerScreen(
                             result = boostResult,
                             error = boostError,
                             initialAmountSats = boostAmountSats,
+                            initialMessage = boostInitialMessage,
                             onDismiss = { boostOpen = false },
                             onSend = walletModel::send,
                         )

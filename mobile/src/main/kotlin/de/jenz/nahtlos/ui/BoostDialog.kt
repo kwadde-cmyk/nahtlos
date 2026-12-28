@@ -54,13 +54,14 @@ fun BoostDialog(
     result: PaymentView?,
     error: String?,
     initialAmountSats: Long? = null,
+    initialMessage: String = "",
     onDismiss: () -> Unit,
     onSend: (BoostInput) -> Unit,
 ) {
     var amountText by remember(wallet.defaultSats, initialAmountSats) {
         mutableStateOf((initialAmountSats ?: wallet.defaultSats).toString())
     }
-    var message by remember { mutableStateOf("") }
+    var message by remember(initialMessage) { mutableStateOf(initialMessage.take(BoostText.MESSAGE_MAX)) }
     var sender by remember(wallet.suggestedSender) { mutableStateOf(wallet.suggestedSender) }
     val amount = amountText.toLongOrNull()
     var armed by remember { mutableStateOf(false) }

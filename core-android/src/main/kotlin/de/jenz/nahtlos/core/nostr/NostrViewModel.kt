@@ -36,6 +36,7 @@ data class NostrUi(
     val episodeZaps: Long = 0,
     val zap: ZapSafety = ZapSafety(),
     val loadedGuid: String = "",
+    val loading: Boolean = false,
 ) {
     override fun toString(): String = "NostrUi(loggedIn=$loggedIn, name=$name)"
 }
@@ -260,6 +261,7 @@ class NostrViewModel @Inject constructor(
                 episodeLikes = snap.episodeLikes,
                 episodeZaps = snap.episodeZaps,
                 loadedGuid = snap.loadedGuid,
+                loading = snap.loading,
             )
         }
     }

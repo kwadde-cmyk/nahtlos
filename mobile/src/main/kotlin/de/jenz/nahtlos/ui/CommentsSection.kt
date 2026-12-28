@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -80,7 +81,24 @@ fun CommentsSection(
                 }
             }
         }
-        if (ui.comments.isEmpty()) {
+        if (ui.loading) {
+            Row(
+                Modifier.padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = chrome.accent,
+                    strokeWidth = 2.dp,
+                )
+                Text(
+                    "Lade Nostr-Feed…",
+                    color = chrome.accent,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        if (!ui.loading && ui.comments.isEmpty()) {
             Text("Noch keine Kommentare. Fountain-Kommentare erscheinen mit derselben GUID.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (ui.notice.isNotBlank() && !ui.notice.startsWith("Zap gesendet") && !ui.notice.startsWith("Zap unklar")) {
