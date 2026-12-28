@@ -4,11 +4,14 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -21,8 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.jenz.nahtlos.core.Payments
+import de.jenz.nahtlos.feed.PodrollNames
 
 enum class DossierTab(val label: String) {
     Notes("Shownotes"),
@@ -59,7 +64,8 @@ fun EpisodeDossier(
     onSeek: (Long) -> Unit,
     onSubscribe: (String) -> Unit,
     onUseEnclosure: (String) -> Unit,
-    onBoost: () -> Unit = {},
+    defaultSats: Long = 210,
+    onBoost: (Long) -> Unit = {},
     onOpenBoosts: () -> Unit = {},
     comments: @Composable () -> Unit = {},
 ) {
@@ -68,11 +74,8 @@ fun EpisodeDossier(
         DossierTab.Chapters -> ChaptersTab(details, positionMs, onSeek)
         DossierTab.Transcript -> TranscriptTab(details, positionMs, onSeek)
         DossierTab.People -> PeopleTab(details)
-        DossierTab.Nostr -> {
-            comments()
-            SupportTab(details, onSubscribe, onBoost, onOpenBoosts, boostPrimary = false)
-        }
-        DossierTab.Boost -> SupportTab(details, onSubscribe, onBoost, onOpenBoosts, boostPrimary = true)
+        DossierTab.Nostr -> comments()
+        DossierTab.Boost -> SupportTab(details, onSubscribe, defaultSats, onBoost, onOpenBoosts)
     }
 }
 
@@ -215,16 +218,20 @@ private fun PeopleTab(details: EpisodeDetails) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SupportTab(
     details: EpisodeDetails,
     onSubscribe: (String) -> Unit,
-    onBoost: () -> Unit,
+    defaultSats: Long,
+    onBoost: (Long) -> Unit,
     onOpenBoosts: () -> Unit,
-    boostPrimary: Boolean,
 ) {
     val chrome = LocalChrome.current
     val context = LocalContext.current
+    var amountText by remember(defaultSats) { mutableStateOf(defaultSats.toString()) }
+    val amount = amountText.toLongOrNull()
+    val amountValid = amount != null && amount > 0
     if (details.funding.isEmpty() && details.value.isEmpty() && details.podroll.isEmpty()) {
         Text("Keine Funding- oder Value-Angaben.", color = chrome.muted, modifier = Modifier.padding(top = 4.dp))
     }
@@ -248,7 +255,32 @@ private fun SupportTab(
             style = MaterialTheme.typography.bodySmall,
         )
         if (Payments.enabled) {
-            FrameButton("Boost senden", onClick = onBoost, primary = boostPrimary, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            FlowRow(modifier = Modifier.padding(top = 12.dp)) {
+                listOf(21L, 210L, 1000L, 2100L).forEach { suggestion ->
+                    FrameChip(
+                        label = "$suggestion",
+                        selected = amount == suggestion,
+                        onClick = { amountText = suggestion.toString() },
+                        modifier = Modifier.padding(end = 8.dp, bottom = 8.dp),
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = { amountText = it.filter { char -> char.isDigit() }.take(7) },
+                label = { Text("Sats") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = chromeFieldColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FrameButton(
+                if (amountValid) "$amount sats boosten" else "Boost senden",
+                onClick = { if (amountValid) onBoost(amount!!) },
+                enabled = amountValid,
+                primary = true,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
             FrameButton("Boost-Verlauf", onClick = onOpenBoosts, primary = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
         if (details.timeSplits.isNotEmpty()) {
@@ -268,14 +300,29 @@ private fun SupportTab(
             )
         }
     }
-    if (details.podroll.isNotEmpty()) {
+    val recommendations = details.podrollRows.ifEmpty {
+        details.podroll.map { item ->
+            PodrollRow(
+                title = PodrollNames.displayTitle(item.title, null, null, item.feedUrl, loading = item.title.isNullOrBlank()),
+                feedUrl = item.feedUrl,
+                subscribed = false,
+                loading = item.title.isNullOrBlank() && !item.feedUrl.isNullOrBlank(),
+            )
+        }
+    }
+    if (recommendations.isNotEmpty()) {
         Text("Empfehlungen", style = MaterialTheme.typography.titleSmall, color = chrome.onPage, modifier = Modifier.padding(top = 16.dp))
-        details.podroll.forEach { item ->
-            val url = item.feedUrl
+        recommendations.forEach { row ->
+            val url = row.feedUrl
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(item.title ?: item.feedGuid ?: "Podcast", color = chrome.onPage, modifier = Modifier.weight(1f))
-                if (!url.isNullOrBlank()) {
-                    FrameChip("Abonnieren", selected = true, onClick = { onSubscribe(url) })
+                Text(
+                    row.title,
+                    color = if (row.loading) chrome.muted else chrome.onPage,
+                    modifier = Modifier.weight(1f),
+                )
+                when {
+                    row.subscribed -> FrameChip("Abonniert", selected = false, onClick = {})
+                    !url.isNullOrBlank() -> FrameChip("Abonnieren", selected = true, onClick = { onSubscribe(url) })
                 }
             }
         }

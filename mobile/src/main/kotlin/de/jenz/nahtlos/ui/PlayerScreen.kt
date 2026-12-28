@@ -75,6 +75,9 @@ import de.jenz.nahtlos.model.Person
 import de.jenz.nahtlos.model.PodLicense
 import de.jenz.nahtlos.model.PodLocation
 import de.jenz.nahtlos.model.PodTxt
+import de.jenz.nahtlos.feed.EpisodeKeys
+import de.jenz.nahtlos.feed.PodrollLocal
+import de.jenz.nahtlos.feed.PodrollNames
 import de.jenz.nahtlos.model.RemoteItem
 import de.jenz.nahtlos.model.Soundbite
 import de.jenz.nahtlos.model.Trailer
@@ -114,11 +117,19 @@ data class EpisodeDetails(
     val txt: List<PodTxt> = emptyList(),
     val trailers: List<Trailer> = emptyList(),
     val podroll: List<RemoteItem> = emptyList(),
+    val podrollRows: List<PodrollRow> = emptyList(),
     val locked: Boolean = false,
     val podcastGuid: String? = null,
     val live: Boolean = false,
     val season: Int? = null,
     val episodeNumber: String? = null,
+)
+
+data class PodrollRow(
+    val title: String,
+    val feedUrl: String?,
+    val subscribed: Boolean,
+    val loading: Boolean = false,
 )
 
 @HiltViewModel
@@ -156,7 +167,10 @@ class PlayerViewModel @Inject constructor(
     fun moreIntro() = player.moreIntro()
     fun moreOutro() = player.moreOutro()
     fun subscribe(url: String) {
-        viewModelScope.launch { runCatching { feeds.subscribe(url, markNeedsSync = true) } }
+        viewModelScope.launch {
+            runCatching { feeds.subscribe(url, markNeedsSync = true) }
+            resolvePodroll(_details.value.podroll)
+        }
     }
     fun useEnclosure(url: String) {
         val key = playback.value.episodeKey ?: return
@@ -205,7 +219,65 @@ class PlayerViewModel @Inject constructor(
             if (remote.isNotEmpty()) _details.value = _details.value.copy(chapters = remote)
             val cues = feeds.ensureTranscript(episodeKey)
             if (cues.isNotEmpty()) _details.value = _details.value.copy(cues = cues)
+            resolvePodroll(show?.podroll.orEmpty())
         }
+    }
+
+    private suspend fun resolvePodroll(items: List<RemoteItem>) {
+        if (items.isEmpty()) {
+            _details.value = _details.value.copy(podrollRows = emptyList())
+            return
+        }
+        val locals = feeds.allPodcasts().map { PodrollLocal(it.title, it.feedUrl, it.podcastGuid) }
+        val fetched = mutableMapOf<String, String>()
+        fun rows(loading: Boolean): List<PodrollRow> = items.map { item ->
+            val local = PodrollNames.match(item, locals)
+            val key = PodrollNames.normalizedUrl(item.feedUrl)
+            val remoteTitle = key?.let { fetched[it] }
+            val needsFetch = local == null &&
+                item.title.isNullOrBlank() &&
+                !item.feedUrl.isNullOrBlank() &&
+                remoteTitle == null
+            PodrollRow(
+                title = PodrollNames.displayTitle(
+                    itemTitle = item.title,
+                    localTitle = local?.title,
+                    fetchedTitle = remoteTitle,
+                    feedUrl = item.feedUrl,
+                    loading = needsFetch && loading,
+                ),
+                feedUrl = item.feedUrl,
+                subscribed = local != null,
+                loading = needsFetch && loading,
+            )
+        }
+        _details.value = _details.value.copy(podrollRows = rows(loading = true))
+        items.forEach { item ->
+            val local = PodrollNames.match(item, locals)
+            if (local != null || !item.title.isNullOrBlank()) return@forEach
+            val url = item.feedUrl?.takeIf { it.isNotBlank() } ?: return@forEach
+            val title = feeds.peekChannelTitle(url)
+            val key = EpisodeKeys.normalizeFeedUrl(url)
+            if (!title.isNullOrBlank()) fetched[key] = title
+        }
+        val refreshed = feeds.allPodcasts().map { PodrollLocal(it.title, it.feedUrl, it.podcastGuid) }
+        _details.value = _details.value.copy(
+            podrollRows = items.map { item ->
+                val local = PodrollNames.match(item, refreshed)
+                val key = PodrollNames.normalizedUrl(item.feedUrl)
+                PodrollRow(
+                    title = PodrollNames.displayTitle(
+                        itemTitle = item.title,
+                        localTitle = local?.title,
+                        fetchedTitle = key?.let { fetched[it] },
+                        feedUrl = item.feedUrl,
+                        loading = false,
+                    ),
+                    feedUrl = item.feedUrl,
+                    subscribed = local != null,
+                )
+            },
+        )
     }
 }
 
@@ -223,6 +295,7 @@ fun PlayerScreen(
     val boostResult by walletModel.result.collectAsStateWithLifecycle()
     val boostError by walletModel.error.collectAsStateWithLifecycle()
     var boostOpen by remember { mutableStateOf(false) }
+    var boostAmountSats by remember { mutableStateOf<Long?>(null) }
     var tab by remember { mutableStateOf(DossierTab.Notes) }
     var showMore by remember { mutableStateOf(false) }
     var showTempo by remember { mutableStateOf(false) }
@@ -452,9 +525,11 @@ fun PlayerScreen(
                                     onSeek = viewModel::seekTo,
                                     onSubscribe = viewModel::subscribe,
                                     onUseEnclosure = viewModel::useEnclosure,
-                                    onBoost = {
+                                    defaultSats = wallet.defaultSats,
+                                    onBoost = { amount ->
                                         walletModel.refresh()
                                         walletModel.clearResult()
+                                        boostAmountSats = amount
                                         boostOpen = true
                                     },
                                     onOpenBoosts = onOpenBoosts,
@@ -490,6 +565,7 @@ fun PlayerScreen(
                             busy = wallet.busy,
                             result = boostResult,
                             error = boostError,
+                            initialAmountSats = boostAmountSats,
                             onDismiss = { boostOpen = false },
                             onSend = walletModel::send,
                         )
