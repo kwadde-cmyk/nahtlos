@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -69,6 +70,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -193,6 +195,8 @@ private fun NowPlaying(
     }
     var sending by remember { mutableStateOf(false) }
     var banner by remember { mutableStateOf<String?>(null) }
+    var amountText by remember(wallet.defaultSats) { mutableStateOf(wallet.defaultSats.toString()) }
+    val boostAmount = amountText.toLongOrNull()
     LaunchedEffect(player) { player.connect() }
     LaunchedEffect(Unit) {
         nostr.refresh()
@@ -224,6 +228,11 @@ private fun NowPlaying(
         }
         val sendBoost: () -> Unit = sendBoost@{
             if (!BoostSync.acceptTap(sending)) return@sendBoost
+            val amount = boostAmount
+            if (amount == null || amount <= 0) {
+                banner = "Boost nicht gesendet. Der Betrag muss mindestens 1 sat sein."
+                return@sendBoost
+            }
             val key = playback.episodeKey
             if (key.isNullOrBlank()) {
                 banner = "Boost nicht gesendet. Keine Folge in der Wiedergabe."
@@ -235,7 +244,7 @@ private fun NowPlaying(
             val position = playback.positionMs
             scope.launch {
                 val text = try {
-                    boosts.outcomeText(boosts.quickBoost(key, position, note))
+                    boosts.outcomeText(boosts.quickBoost(key, position, note, amount))
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -329,6 +338,8 @@ private fun NowPlaying(
                     comment = comment,
                     phrases = wallet.phrases,
                     sending = sending,
+                    amountText = amountText,
+                    onAmount = { amountText = it.filter { char -> char.isDigit() }.take(7) },
                     onComment = { comment = it },
                     onBoost = sendBoost,
                 )
@@ -356,6 +367,8 @@ private fun NowPlaying(
                     comment = comment,
                     phrases = wallet.phrases,
                     sending = sending,
+                    amountText = amountText,
+                    onAmount = { amountText = it.filter { char -> char.isDigit() }.take(7) },
                     onComment = { comment = it },
                     onBoost = sendBoost,
                 )
@@ -388,6 +401,8 @@ private fun ColumnScope.PortraitPlayer(
     comment: String,
     phrases: List<String>,
     sending: Boolean,
+    amountText: String,
+    onAmount: (String) -> Unit,
     onComment: (String) -> Unit,
     onBoost: () -> Unit,
 ) {
@@ -433,6 +448,8 @@ private fun ColumnScope.PortraitPlayer(
             comment = comment,
             phrases = phrases,
             sending = sending,
+            amountText = amountText,
+            onAmount = onAmount,
             onComment = onComment,
             onBoost = onBoost,
         )
@@ -470,6 +487,8 @@ private fun ColumnScope.LandscapePlayer(
     comment: String,
     phrases: List<String>,
     sending: Boolean,
+    amountText: String,
+    onAmount: (String) -> Unit,
     onComment: (String) -> Unit,
     onBoost: () -> Unit,
 ) {
@@ -536,6 +555,8 @@ private fun ColumnScope.LandscapePlayer(
                     comment = comment,
                     phrases = phrases,
                     sending = sending,
+                    amountText = amountText,
+                    onAmount = onAmount,
                     onComment = onComment,
                     onBoost = onBoost,
                 )
@@ -719,6 +740,8 @@ private fun MenuBody(
     comment: String,
     phrases: List<String>,
     sending: Boolean,
+    amountText: String,
+    onAmount: (String) -> Unit,
     onComment: (String) -> Unit,
     onBoost: () -> Unit,
 ) {
@@ -840,11 +863,18 @@ private fun MenuBody(
         }
         CarMenu.Boost -> {
             if (Payments.enabled) {
+                BoostAmountPicker(amountText, onAmount)
                 BoostCommentField(comment, phrases, onComment)
+                val amount = amountText.toLongOrNull()
+                val amountValid = amount != null && amount > 0
                 DriveButton(
-                    if (sending) "…" else "Senden",
+                    when {
+                        sending -> "…"
+                        amountValid -> "$amount sats senden"
+                        else -> "Senden"
+                    },
                     filled = true,
-                    enabled = !sending,
+                    enabled = !sending && amountValid,
                     modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
                     onClick = onBoost,
                 )
@@ -1124,6 +1154,54 @@ private fun Cover(uri: String?, edge: Dp) {
                 modifier = Modifier.fillMaxSize().clip(CoverShape),
                 contentScale = ContentScale.Crop,
             )
+        }
+    }
+}
+
+@Composable
+private fun BoostAmountPicker(
+    amountText: String,
+    onAmount: (String) -> Unit,
+) {
+    val amount = amountText.toLongOrNull()
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        listOf(21L, 210L, 1000L, 2100L).forEach { suggestion ->
+            AmountChip(
+                label = "$suggestion",
+                selected = amount == suggestion,
+                onClick = { onAmount(suggestion.toString()) },
+            )
+        }
+    }
+    OutlinedTextField(
+        value = amountText,
+        onValueChange = onAmount,
+        label = { Text("Sats") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = AutoDrive.BODY_SP.sp),
+        colors = autoFieldColors(),
+    )
+}
+
+@Composable
+private fun AmountChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.height(AutoDrive.MIN_TOUCH_DP.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) CardSelected else TileFill,
+        contentColor = HoppOrange,
+        border = BorderStroke(if (selected) 2.dp else Hairline, if (selected) HoppOrange else FrameSoft),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
+    ) {
+        Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            Text(label, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

@@ -58,6 +58,35 @@ class RssFeedParser(
         }
     }
 
+    fun channelTitle(xml: String): String? = channelTitle(StringReader(xml))
+
+    /** Liest nur den Channel- bzw. Feed-Titel und bricht vor den Folgen ab. */
+    fun channelTitle(reader: Reader): String? {
+        val xml = pullParsers()
+        runCatching { xml.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true) }
+        runCatching { xml.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false) }
+        xml.setInput(AmpersandFixReader(reader))
+        return try {
+            val cursor = Cursor(xml)
+            var seenFeed = false
+            var event = xml.next()
+            while (event != XmlPullParser.END_DOCUMENT) {
+                if (event == XmlPullParser.START_TAG) {
+                    when (cursor.local()) {
+                        "channel", "feed" -> seenFeed = true
+                        "title" -> if (seenFeed) return cursor.text().trim().ifBlank { null }
+                        "item", "entry", "liveItem" -> if (seenFeed) return null
+                        else -> if (seenFeed) cursor.skip()
+                    }
+                }
+                event = xml.next()
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun readFeed(xml: XmlPullParser, maxEpisodes: Int, publishedAfterEpochMs: Long?): ParsedFeed {
         val cursor = Cursor(xml)
         var title = ""

@@ -270,7 +270,12 @@ class BoostService @Inject constructor(
         return "Zap gesendet: $amountSats sats an ${recipientName.ifBlank { "den Empfänger" }}."
     }
 
-    suspend fun quickBoost(episodeKey: String, positionMs: Long, message: String = ""): PaymentView {
+    suspend fun quickBoost(
+        episodeKey: String,
+        positionMs: Long,
+        message: String = "",
+        amountSats: Long? = null,
+    ): PaymentView {
         ensurePayments()
         return guard {
         val episode = feeds.getEpisode(episodeKey) ?: throw WalletException("Keine Folge in der Wiedergabe.")
@@ -287,7 +292,7 @@ class BoostService @Inject constructor(
                 episodeRecipients = extra.value,
                 timeSplits = extra.valueTimeSplits,
                 channelRecipients = podcast.valueRecipients(),
-                amountSats = store.defaultSats(),
+                amountSats = amountSats ?: store.defaultSats(),
                 message = message,
                 senderName = senderNow(),
             ),

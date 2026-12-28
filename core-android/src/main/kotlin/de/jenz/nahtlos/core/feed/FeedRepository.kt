@@ -59,6 +59,7 @@ class FeedRepository @Inject constructor(
 ) {
     private val discoveredKeys = ConcurrentHashMap.newKeySet<String>()
     private val collectDiscovered = AtomicBoolean(false)
+    private val channelTitles = ConcurrentHashMap<String, String>()
 
     fun observePodcasts(): Flow<List<PodcastEntity>> = db.podcasts().observeAll()
 
@@ -71,6 +72,40 @@ class FeedRepository @Inject constructor(
     suspend fun getPodcast(id: String): PodcastEntity? = db.podcasts().get(id)
 
     suspend fun getEpisode(episodeKey: String): EpisodeEntity? = db.episodes().get(episodeKey)
+
+    suspend fun allPodcasts(): List<PodcastEntity> = withContext(Dispatchers.IO) {
+        db.podcasts().all()
+    }
+
+    /**
+     * Channel-Titel einer fremden Feed-URL, ohne den Podcast zu abonnieren.
+     * Treffer und Fehlschläge bleiben im Speicher, damit Podroll-Zeilen nicht erneut laden.
+     */
+    suspend fun peekChannelTitle(rawUrl: String): String? = withContext(Dispatchers.IO) {
+        val url = try {
+            normalizeHttp(rawUrl)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return@withContext null
+        }
+        channelTitles[url]?.let { cached -> return@withContext cached.ifBlank { null } }
+        val title = try {
+            withTimeout(CHANNEL_TITLE_TIMEOUT_MS) {
+                net.read(url, maxBytes = CHANNEL_TITLE_MAX_BYTES) { reader ->
+                    parser.get().channelTitle(reader)
+                }
+            }?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (timeout: TimeoutCancellationException) {
+            null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            null
+        }
+        channelTitles[url] = title.orEmpty()
+        title
+    }
 
     suspend fun exportOpml(): String = withContext(Dispatchers.IO) {
         val outlines = db.podcasts().all().map { OpmlOutline(title = it.title, feedUrl = it.feedUrl) }
@@ -378,5 +413,10 @@ class FeedRepository @Inject constructor(
             throw FeedParseException("Die Adresse muss mit http:// oder https:// beginnen")
         }
         return url
+    }
+
+    companion object {
+        private const val CHANNEL_TITLE_TIMEOUT_MS = 8_000L
+        private const val CHANNEL_TITLE_MAX_BYTES = 512L * 1024
     }
 }
