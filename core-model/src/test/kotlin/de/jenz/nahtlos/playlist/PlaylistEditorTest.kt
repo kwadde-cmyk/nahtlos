@@ -41,6 +41,74 @@ class PlaylistEditorTest {
     }
 
     @Test
+    fun refreshDoesNotAppendFinishedEpisodesAndKeepsOnesAlreadyQueued() {
+        val kept = PlaylistEditor.refresh(
+            listOf(entry("a", day)),
+            episodes,
+            sinceEpochMs = day,
+            PlaylistSort.OLDEST_FIRST,
+            finishedKeys = setOf("b", "c"),
+        )
+        assertEquals(listOf("a"), kept.map { it.episodeKey })
+        val alreadyThere = PlaylistEditor.refresh(
+            listOf(entry("a", day), entry("b", day * 3)),
+            episodes,
+            sinceEpochMs = day,
+            PlaylistSort.OLDEST_FIRST,
+            finishedKeys = setOf("a"),
+        )
+        assertEquals(listOf("a", "b", "c"), alreadyThere.map { it.episodeKey })
+    }
+
+    @Test
+    fun dailyAddKeepsManualOrderAndSkipsFinishedExcludedAndDuplicates() {
+        val library = episodes + candidate("d", day * 4, "Ganz neu")
+        val dated = ListeningPlaylist(
+            sinceEpochMs = day,
+            sort = PlaylistSort.OLDEST_FIRST,
+            items = listOf(entry("c", day * 2), entry("a", day)),
+        )
+        val oldest = PlaylistAutoAdd.apply(dated, library, finishedKeys = setOf("d"))
+        assertEquals(listOf("c", "a", "b"), oldest.items.map { it.episodeKey })
+        val newest = PlaylistAutoAdd.apply(
+            dated.copy(sort = PlaylistSort.NEWEST_FIRST, items = listOf(entry("a", day)), excludedKeys = listOf("c")),
+            library,
+        )
+        assertEquals(listOf("a", "d", "b"), newest.items.map { it.episodeKey })
+        assertEquals(dated.sort, oldest.sort)
+    }
+
+    @Test
+    fun dailyAddWithoutADateAppendsOnlyDiscoveredEpisodes() {
+        val handBuilt = ListeningPlaylist(
+            sort = PlaylistSort.NEWEST_FIRST,
+            items = listOf(entry("a", day)),
+            excludedKeys = listOf("c"),
+        )
+        val updated = PlaylistAutoAdd.apply(
+            handBuilt,
+            episodes,
+            finishedKeys = setOf("old"),
+            discoveredKeys = setOf("b", "c", "a", "old"),
+        )
+        assertEquals(listOf("a", "b"), updated.items.map { it.episodeKey })
+        assertEquals(0L, updated.sinceEpochMs)
+        assertEquals(PlaylistSort.NEWEST_FIRST, updated.sort)
+        val empty = PlaylistAutoAdd.apply(
+            ListeningPlaylist(),
+            episodes,
+            discoveredKeys = episodes.map { it.episodeKey }.toSet(),
+        )
+        assertEquals(ListeningPlaylist(), empty)
+        val duplicate = PlaylistAutoAdd.apply(
+            handBuilt.copy(items = listOf(entry("a", day), entry("b", day * 3))),
+            episodes,
+            discoveredKeys = setOf("b"),
+        )
+        assertEquals(listOf("a", "b"), duplicate.items.map { it.episodeKey })
+    }
+
+    @Test
     fun refreshKeepsManualOrderAndAppendsNewEpisodesInSortOrder() {
         val current = listOf(
             entry("c", day * 2),

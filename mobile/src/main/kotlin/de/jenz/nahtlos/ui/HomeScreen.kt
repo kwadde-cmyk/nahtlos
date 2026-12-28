@@ -61,6 +61,7 @@ import androidx.lifecycle.viewModelScope
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.jenz.nahtlos.core.AppLog
 import de.jenz.nahtlos.core.db.ContinueRow
 import de.jenz.nahtlos.core.db.PodcastEntity
 import de.jenz.nahtlos.core.feed.FeedRefresh
@@ -72,6 +73,7 @@ import de.jenz.nahtlos.core.playback.PlayerConnection
 import de.jenz.nahtlos.core.playback.PlayerSnapshot
 import de.jenz.nahtlos.core.sync.SyncRepository
 import de.jenz.nahtlos.core.sync.SyncStatus
+import de.jenz.nahtlos.feed.DailyFeedRefresh
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +84,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @HiltViewModel
@@ -103,14 +107,44 @@ class HomeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), settingsStore.read().podcastIndexKey.isNotBlank())
     private val _hits = MutableStateFlow<List<PodcastHit>>(emptyList())
     val hits: StateFlow<List<PodcastHit>> = _hits.asStateFlow()
+    private val dailyRefresh = Mutex()
 
     init {
         player.connect()
         viewModelScope.launch { sync.pullAndMerge() }
+        viewModelScope.launch { refreshFeedsIfDue() }
     }
 
     fun onForeground() {
         viewModelScope.launch { sync.pullAndMerge() }
+        viewModelScope.launch { refreshFeedsIfDue() }
+    }
+
+    /**
+     * At most one full subscription refresh per 24 hours. The success time is stored by the
+     * worker after the pass finishes, so an offline job stays queued instead of counting as done.
+     */
+    private suspend fun refreshFeedsIfDue() {
+        dailyRefresh.withLock {
+            try {
+                val now = System.currentTimeMillis()
+                if (!DailyFeedRefresh.shouldEnqueue(
+                        settingsStore.lastDailyFeedRefreshAt(),
+                        feedRefresh.hasDailyPending(),
+                        now,
+                    )
+                ) {
+                    return
+                }
+                feeds.requeueAll()
+                feedRefresh.scheduleDaily()
+                AppLog.record("Feed", "Tägliches Abo-Update eingeplant.")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.record("Feed", "Tägliches Abo-Update nicht eingeplant.", error)
+            }
+        }
     }
 
     fun searchPodcasts(term: String) {

@@ -114,6 +114,47 @@ object PlaylistResolver {
     }
 }
 
+/**
+ * What a feed refresh should do to the household playlist.
+ *
+ * A playlist with a since-date follows „Neue Folgen dazu“: new matching episodes are
+ * appended in the configured order, manual order stays, excluded and finished episodes
+ * are not put back. Without a since-date the back catalog is left alone. Only a playlist
+ * that already has rows receives episodes this refresh actually discovered.
+ */
+object PlaylistAutoAdd {
+    fun apply(
+        current: ListeningPlaylist,
+        candidates: List<PlaylistCandidate>,
+        finishedKeys: Set<String> = emptySet(),
+        discoveredKeys: Set<String> = emptySet(),
+    ): ListeningPlaylist {
+        if (current.sinceEpochMs > 0L) {
+            return current.copy(
+                items = PlaylistEditor.refresh(
+                    current.items,
+                    candidates,
+                    current.sinceEpochMs,
+                    current.sort,
+                    current.excludedKeys.toSet(),
+                    finishedKeys,
+                ),
+            )
+        }
+        if (current.items.isEmpty() || discoveredKeys.isEmpty()) return current
+        return current.copy(
+            items = PlaylistEditor.appendDiscovered(
+                current.items,
+                candidates,
+                discoveredKeys,
+                current.sort,
+                current.excludedKeys.toSet(),
+                finishedKeys,
+            ),
+        )
+    }
+}
+
 object PlaylistEditor {
     fun generate(
         candidates: List<PlaylistCandidate>,
@@ -134,6 +175,7 @@ object PlaylistEditor {
     /**
      * Keeps the manual order of episodes that still match the date.
      * Episodes that are new since the last build are appended in [sort] order.
+     * Finished episodes are not appended again. Rows already in [current] stay put.
      */
     fun refresh(
         current: List<PlaylistEntry>,
@@ -141,6 +183,7 @@ object PlaylistEditor {
         sinceEpochMs: Long,
         sort: PlaylistSort,
         excludedKeys: Set<String> = emptySet(),
+        finishedKeys: Set<String> = emptySet(),
     ): List<PlaylistEntry> {
         val knownKeys = candidates.map { it.episodeKey }.toSet()
         val byEnclosure = candidates
@@ -161,9 +204,36 @@ object PlaylistEditor {
         }
         val keptKeys = kept.map { it.episodeKey }.toSet()
         val fresh = generated.values
-            .filter { it.episodeKey !in keptKeys }
+            .filter { it.episodeKey !in keptKeys && it.episodeKey !in finishedKeys }
             .sortedWith(entryComparator(sort))
         return realignEnclosures(kept + fresh, candidates.associate { it.episodeKey to it.enclosureUrl })
+    }
+
+    /**
+     * Appends episodes found by the latest feed fetch.
+     * Existing rows stay in place. Duplicates, excluded keys and finished episodes stay out.
+     */
+    fun appendDiscovered(
+        current: List<PlaylistEntry>,
+        candidates: List<PlaylistCandidate>,
+        discoveredKeys: Set<String>,
+        sort: PlaylistSort,
+        excludedKeys: Set<String> = emptySet(),
+        finishedKeys: Set<String> = emptySet(),
+    ): List<PlaylistEntry> {
+        if (current.isEmpty() || discoveredKeys.isEmpty()) return current
+        val existing = current.map { it.episodeKey }.toSet()
+        val fresh = candidates
+            .asSequence()
+            .filter { it.episodeKey in discoveredKeys }
+            .filter { it.episodeKey.isNotBlank() && it.episodeKey !in existing }
+            .filter { it.episodeKey !in excludedKeys && it.episodeKey !in finishedKeys }
+            .distinctBy { it.episodeKey }
+            .sortedWith(comparator(sort))
+            .map { it.toEntry() }
+            .toList()
+        if (fresh.isEmpty()) return current
+        return current + fresh
     }
 
     /**
