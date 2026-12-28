@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -103,18 +104,20 @@ fun DownloadsScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (selection.active) {
-                EpisodeSelectionBar(
-                    keys = selection.keys,
-                    played = played,
-                    inPlaylist = playlistKeys,
-                    downloaded = downloaded,
-                    onAll = { selection.all(rows.map { it.episodeKey }) },
-                    onNone = { selection.clear() },
-                    onAction = { action, keys ->
-                        viewModel.act(action, keys)
-                        selection.clear()
-                    },
-                )
+                Column(Modifier.navigationBarsPadding()) {
+                    EpisodeSelectionBar(
+                        keys = selection.keys,
+                        played = played,
+                        inPlaylist = playlistKeys,
+                        downloaded = downloaded,
+                        onAll = { selection.all(rows.map { it.episodeKey }) },
+                        onNone = { selection.clear() },
+                        onAction = { action, keys ->
+                            viewModel.act(action, keys)
+                            selection.clear()
+                        },
+                    )
+                }
             }
         },
     ) { padding ->

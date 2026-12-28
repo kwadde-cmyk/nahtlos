@@ -86,7 +86,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Sync", "Nostr", "Wallet", "Wiedergabe", "Logs")
+    val tabs = listOf("Sync", "Nostr", "Wallet", "Wiedergabe", "Logs", "Anzeige")
     val state by viewModel.state.collectAsStateWithLifecycle()
     var url by remember(state.serverUrl) { mutableStateOf(state.serverUrl) }
     var token by remember(state.token) { mutableStateOf(state.token) }
@@ -129,25 +129,6 @@ fun SettingsScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            FrameCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()) {
-                Text("Darstellung", style = MaterialTheme.typography.titleMedium, color = chrome.onPage)
-                Text(
-                    "Hell bleibt erhalten. Folge dem System oder wähle Hell bzw. Dunkel.",
-                    color = chrome.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
-                )
-                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    ThemeMode.entries.forEach { option ->
-                        FrameChip(
-                            option.label,
-                            selected = themeMode == option,
-                            onClick = { themeViewModel.setMode(option) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
             ScrollableTabRow(
                 selectedTabIndex = tab,
                 edgePadding = 8.dp,
@@ -217,7 +198,38 @@ fun SettingsScreen(
                             playbackLog = null
                         },
                     )
+                    5 -> DisplayTabContent(
+                        themeMode = themeMode,
+                        onThemeMode = themeViewModel::setMode,
+                    )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DisplayTabContent(
+    themeMode: ThemeMode,
+    onThemeMode: (ThemeMode) -> Unit,
+) {
+    val chrome = LocalChrome.current
+    FrameCard(Modifier.fillMaxWidth()) {
+        Text("Darstellung", style = MaterialTheme.typography.titleMedium, color = chrome.onPage)
+        Text(
+            "Hell bleibt erhalten. Folge dem System oder wähle Hell bzw. Dunkel.",
+            color = chrome.muted,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+        )
+        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            ThemeMode.entries.forEach { option ->
+                FrameChip(
+                    option.label,
+                    selected = themeMode == option,
+                    onClick = { onThemeMode(option) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }

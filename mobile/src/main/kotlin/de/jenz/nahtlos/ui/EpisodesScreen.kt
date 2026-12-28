@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -184,18 +185,20 @@ fun EpisodesScreen(
         bottomBar = {
             if (selection.active) {
                 val played = episodes.filter { it.progressStatus == "COMPLETED" }.map { it.episode.episodeKey }.toSet()
-                EpisodeSelectionBar(
-                    keys = selection.keys,
-                    played = played,
-                    inPlaylist = playlistKeys,
-                    downloaded = downloadKeys,
-                    onAll = { selection.all(episodes.map { it.episode.episodeKey }) },
-                    onNone = { selection.clear() },
-                    onAction = { action, keys ->
-                        viewModel.act(action, keys)
-                        selection.clear()
-                    },
-                )
+                Column(Modifier.navigationBarsPadding()) {
+                    EpisodeSelectionBar(
+                        keys = selection.keys,
+                        played = played,
+                        inPlaylist = playlistKeys,
+                        downloaded = downloadKeys,
+                        onAll = { selection.all(episodes.map { it.episode.episodeKey }) },
+                        onNone = { selection.clear() },
+                        onAction = { action, keys ->
+                            viewModel.act(action, keys)
+                            selection.clear()
+                        },
+                    )
+                }
             }
         },
     ) { padding ->
