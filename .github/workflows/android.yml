@@ -88,3 +88,16 @@ jobs:
           fi
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest out/* --title "Nahtlos (aktueller Stand)" --notes "$notes" --prerelease
+      - name: Release-AABs in den internen Play-Track
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set +x
+          if [ -z "${PLAY_SERVICE_ACCOUNT_JSON}" ]; then
+            echo "Kein PLAY_SERVICE_ACCOUNT_JSON. Play-Upload übersprungen."
+            exit 0
+          fi
+          python3 -m pip install --disable-pip-version-check --quiet \
+            'google-api-python-client==2.204.1' \
+            'google-auth==2.63.7'
+          python3 .github/scripts/upload-play-internal.py
