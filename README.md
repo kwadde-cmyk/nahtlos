@@ -268,6 +268,8 @@ R8 ist für Release an. Boosts sind standardmäßig an. Für eine Play-Fassung o
 
 Die Datenschutzerklärung steht in `PRIVACY.md` (Deutsch und Englisch). In der Play Console als URL hinterlegen, zum Beispiel die Datei aus dem Repo auf dem eigenen Server.
 
+Nach dem GitHub-Release `latest` lädt der Workflow `Android APKs` die beiden Release-AABs in den internen Play-Test, sofern sie gebaut wurden. Dafür das Secret `PLAY_SERVICE_ACCOUNT_JSON` mit dem JSON des Dienstkontos anlegen. In der Play Console braucht dasselbe Dienstkonto für `de.jenz.nahtlos` und `de.jenz.nahtlos.automotive` die Berechtigung **Releases für Test-Tracks**. Fehlt das Secret, bleibt der Upload aus und der Lauf grün. Abschalten: Secret löschen oder leeren.
+
 Telefon:
 
 ```bash
