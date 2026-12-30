@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: android-apks
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -13,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -44,7 +48,7 @@ jobs:
           else
             echo "Kein GOOGLE_SERVICES_JSON. Push bleibt aus."
           fi
-      - name: Build debug APKs
+      - name: Build debug APKs und Release-AABs
         env:
           NAHTLOS_KEYSTORE_BASE64: ${{ secrets.NAHTLOS_KEYSTORE_BASE64 }}
           NAHTLOS_KEYSTORE_PASSWORD: ${{ secrets.NAHTLOS_KEYSTORE_PASSWORD }}
@@ -58,19 +62,13 @@ jobs:
             export NAHTLOS_KEYSTORE="$KEYSTORE"
             echo "NAHTLOS_KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
           fi
-          ./gradlew :mobile:assembleDebug :automotive:assembleDebug
-      - name: Release-AABs, wenn die Signatur-Secrets gesetzt sind
-        env:
-          NAHTLOS_KEYSTORE_PASSWORD: ${{ secrets.NAHTLOS_KEYSTORE_PASSWORD }}
-          NAHTLOS_KEY_ALIAS: ${{ secrets.NAHTLOS_KEY_ALIAS }}
-          NAHTLOS_KEY_PASSWORD: ${{ secrets.NAHTLOS_KEY_PASSWORD }}
-        run: |
-          set +x
+          TASKS=(:mobile:assembleDebug :automotive:assembleDebug)
           if [ -z "${NAHTLOS_KEYSTORE:-}" ] || [ -z "$NAHTLOS_KEYSTORE_PASSWORD" ] || [ -z "$NAHTLOS_KEY_ALIAS" ] || [ -z "$NAHTLOS_KEY_PASSWORD" ]; then
             echo "Keine vollständigen Signatur-Secrets. Release bleibt aus, Debug-APKs wie bisher."
-            exit 0
+          else
+            TASKS+=(:mobile:bundleRelease :automotive:bundleRelease)
           fi
-          ./gradlew :mobile:bundleRelease :automotive:bundleRelease
+          ./gradlew "${TASKS[@]}"
       - name: Rename
         run: |
           mkdir -p out
