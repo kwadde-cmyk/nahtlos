@@ -161,7 +161,7 @@ class NostrRepository @Inject constructor(
 
     suspend fun pullIdentity(): String {
         val server = settings.read()
-        if (!server.configured) throw NostrException("Zuerst das Handy koppeln. Der Server fehlt.")
+        if (!server.configured) throw NostrException("Benötigt einen gekoppelten Server")
         val found = api.getNostrIdentity(server) ?: throw NostrException("Auf dem Handy liegt noch kein Nostr-Konto.")
         if (!found.pubkey.matches(Regex("[0-9a-f]{64}"))) throw NostrException("Das Konto vom Server ist ungültig.")
         identity.savePublic(found.pubkey, found.name, found.picture)

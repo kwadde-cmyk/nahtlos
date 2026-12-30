@@ -33,6 +33,38 @@ class NostrSockets(private val http: OkHttpClient) {
         }.awaitAll().count { it }
     }
 
+    /**
+     * Hält Abos offen und liefert jedes gültige Event an [onEvent].
+     * [onEvent] gibt true zurück, wenn genug da ist. Für ephemere Kinds, die Relays nicht speichern.
+     */
+    suspend fun listen(
+        relays: List<String>,
+        filter: String,
+        timeoutMs: Long,
+        onEvent: suspend (SignedEvent) -> Boolean,
+    ): Boolean = coroutineScope {
+        val done = CompletableDeferred<Boolean>()
+        val jobs = relays.distinct().map { relay ->
+            launch {
+                try {
+                    listenRelay(relay, filter, timeoutMs) { event ->
+                        if (done.isCompleted) return@listenRelay true
+                        val finished = onEvent(event)
+                        if (finished && !done.isCompleted) done.complete(true)
+                        finished
+                    }
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // Ein Relay darf ausfallen.
+                }
+            }
+        }
+        val finished = withTimeoutOrNull(timeoutMs) { done.await() } == true
+        jobs.forEach { it.cancel() }
+        finished
+    }
+
     /** Wartet auf das erste gültige Event, das [take] annimmt. Die Leitung wird neu aufgebaut, wenn sie abreißt. */
     suspend fun await(
         relays: List<String>,
@@ -157,6 +189,41 @@ class NostrSockets(private val http: OkHttpClient) {
             delay(1_000)
         }
         return null
+    }
+
+    private suspend fun listenRelay(
+        relay: String,
+        filter: String,
+        timeoutMs: Long,
+        onEvent: suspend (SignedEvent) -> Boolean,
+    ) {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000
+        while (System.nanoTime() < deadline) {
+            val socket = connect(relay)
+            if (socket == null) {
+                delay(1_500)
+                continue
+            }
+            try {
+                socket.send("""["REQ","nahtlos-xfer",$filter]""")
+                while (System.nanoTime() < deadline) {
+                    val left = deadline - System.nanoTime()
+                    if (left <= 0) return
+                    val text = try {
+                        withTimeoutOrNull((left / 1_000_000).coerceAtLeast(1)) { socket.incoming.receive() }
+                    } catch (error: kotlinx.coroutines.CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        null
+                    } ?: break
+                    val event = PodcastNostr.eventFromRelay(text)?.takeIf { NostrKeys.valid(it) } ?: continue
+                    if (onEvent(event)) return
+                }
+            } finally {
+                socket.close()
+            }
+            delay(800)
+        }
     }
 
     private suspend fun connect(relay: String): Socket? {

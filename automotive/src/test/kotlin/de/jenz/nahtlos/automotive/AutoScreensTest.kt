@@ -43,6 +43,17 @@ class AutoScreensTest {
     }
 
     @Test
+    fun transferScreenReturnsToSettingsAndStaysClosedWhileDriving() {
+        val transfer = AutoNav.initial(openPairing = false).openTransfer()
+        assertEquals(AutoScreen.Transfer, transfer.visible)
+        assertEquals(AutoScreen.Settings, transfer.back()?.visible)
+        val locked = transfer.withDriving(true)
+        assertEquals(AutoScreen.Locked, locked.visible)
+        assertEquals(AutoScreen.Locked, locked.openTransfer().visible)
+        assertNull(locked.back())
+    }
+
+    @Test
     fun drivingHidesPairingAndBackLeavesWithoutOpeningIt() {
         val locked = AutoNav.initial(openPairing = true).withDriving(true)
         assertEquals(AutoScreen.Locked, locked.visible)

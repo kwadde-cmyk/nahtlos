@@ -212,6 +212,9 @@ interface OutboxDao {
 
     @Query("DELETE FROM outbox WHERE episodeKey IN (:keys)")
     suspend fun deleteKeys(keys: List<String>)
+
+    @Query("DELETE FROM outbox")
+    suspend fun clearAll()
 }
 
 @Dao

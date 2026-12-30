@@ -14,6 +14,8 @@ import de.jenz.nahtlos.feed.EnclosurePolicy
 import de.jenz.nahtlos.playback.AudioSource
 import de.jenz.nahtlos.core.playlist.PlaylistRepository
 import de.jenz.nahtlos.core.playlist.entry
+import de.jenz.nahtlos.core.sync.SettingsStore
+import de.jenz.nahtlos.playback.AutomotiveBrowse
 import java.net.URLDecoder
 import java.net.URLEncoder
 import javax.inject.Inject
@@ -26,6 +28,7 @@ class LibraryBrowser @Inject constructor(
     private val playlists: PlaylistRepository,
     private val downloads: DownloadStore,
     private val artwork: ArtworkStore,
+    private val settings: SettingsStore,
 ) {
     fun rootItem(): MediaItem = folder(LibraryIds.ROOT, "Nahtlos", MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS)
 
@@ -109,7 +112,7 @@ class LibraryBrowser @Inject constructor(
     private suspend fun playlistItems(): List<MediaItem> {
         val items = playlists.current().items
         if (items.isEmpty()) {
-            return listOf(note("empty-playlist", "Keine Playlist", "Am Telefon ein Datum wählen."))
+            return listOf(note("empty-playlist", "Keine Playlist", emptyHint("Am Telefon ein Datum wählen.")))
         }
         val built = items.mapNotNull { entry ->
             runCatching { playlistEntryItem(entry) }.getOrElse { error ->
@@ -147,7 +150,7 @@ class LibraryBrowser @Inject constructor(
     private suspend fun continueItems(): List<MediaItem> {
         val items = continueRows()
         if (items.isEmpty()) {
-            return listOf(note("empty-continue", "Nichts auf Halde", "Pausiere eine Folge auf einem Gerät"))
+            return listOf(note("empty-continue", "Nichts auf Halde", emptyHint("Pausiere eine Folge auf einem Gerät")))
         }
         return items
     }
@@ -181,7 +184,7 @@ class LibraryBrowser @Inject constructor(
                 note(
                     "empty-subs",
                     "Keine Abos",
-                    "Am Telefon einen RSS-Feed hinzufügen. Er erscheint hier nach dem Sync.",
+                    emptyHint("Am Telefon einen RSS-Feed hinzufügen. Er erscheint hier nach dem Sync."),
                 ),
             )
         }
@@ -295,6 +298,10 @@ class LibraryBrowser @Inject constructor(
                     .build(),
             )
             .build()
+
+    private fun emptyHint(withServer: String): String =
+        if (settings.read().configured) withServer
+        else AutomotiveBrowse.EMPTY_WITHOUT_SERVER
 
     private fun formatClock(ms: Long): String {
         val total = (ms.coerceAtLeast(0) / 1000)

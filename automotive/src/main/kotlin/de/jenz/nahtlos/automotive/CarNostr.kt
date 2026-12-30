@@ -18,11 +18,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jenz.nahtlos.core.nostr.NostrViewModel
 
 @Composable
-fun CarNostr(nostr: NostrViewModel) {
+fun CarNostr(nostr: NostrViewModel, configured: Boolean = true) {
     val ui by nostr.state.collectAsStateWithLifecycle()
     var relays by remember(ui.relays) { mutableStateOf(ui.relays) }
     Column(Modifier.fillMaxWidth()) {
         Text("Nostr", style = MaterialTheme.typography.headlineLarge)
+        if (!configured) {
+            Text("Benötigt einen gekoppelten Server", modifier = Modifier.padding(top = 8.dp))
+            return@Column
+        }
         Text(
             "Das Auto legt keinen Schlüssel an. Das Handy legt den öffentlichen Schlüssel auf den Server und signiert mit Amber. Kommentare, Likes und Zaps warten höchstens 90 Sekunden aufs Handy.",
             style = MaterialTheme.typography.bodyLarge,
@@ -45,7 +49,14 @@ fun CarNostr(nostr: NostrViewModel) {
             modifier = Modifier.fillMaxWidth().height(76.dp),
             primary = true,
         )
-        if (ui.notice.isNotBlank()) Text(ui.notice, modifier = Modifier.padding(top = 8.dp))
+        if (ui.notice.isNotBlank()) {
+            val notice = if (ui.notice.contains("Server fehlt") || ui.notice.contains("Handy koppeln")) {
+                "Benötigt einen gekoppelten Server"
+            } else {
+                ui.notice
+            }
+            Text(notice, modifier = Modifier.padding(top = 8.dp))
+        }
         Text("Relays", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp))
         OutlinedTextField(
             value = relays,

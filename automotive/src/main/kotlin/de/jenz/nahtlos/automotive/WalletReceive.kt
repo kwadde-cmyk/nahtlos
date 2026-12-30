@@ -65,7 +65,7 @@ class WalletReceiveViewModel @Inject constructor(
         if (!current.configured) {
             _ui.value = WalletReceiveUi(
                 phase = "error",
-                message = "Zuerst das Auto koppeln. Ohne Geräte-Token nimmt der Server keine Sendung an.",
+                message = "Benötigt einen gekoppelten Server",
             )
             return
         }

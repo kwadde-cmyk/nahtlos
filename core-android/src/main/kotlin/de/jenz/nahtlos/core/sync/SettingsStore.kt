@@ -145,6 +145,12 @@ class SettingsStore @Inject constructor(
         prefs.edit().putString(KEY_SERVER_DEVICE, id).apply()
     }
 
+    fun syncOffBannerDismissed(): Boolean = prefs.getBoolean(KEY_SYNC_OFF_BANNER, false)
+
+    fun dismissSyncOffBanner() {
+        prefs.edit().putBoolean(KEY_SYNC_OFF_BANNER, true).apply()
+    }
+
     fun lastDailyFeedRefreshAt(): Long = prefs.getLong(KEY_DAILY_FEED_AT, 0L)
 
     /** Written only after the daily feed worker finishes, not when it is enqueued. */
@@ -183,5 +189,6 @@ class SettingsStore @Inject constructor(
         private const val KEY_NOSTR_RELAYS = "nostrRelays"
         private const val KEY_BOOST_PREFS = "boostPrefs"
         private const val KEY_DAILY_FEED_AT = "dailyFeedRefreshAt"
+        private const val KEY_SYNC_OFF_BANNER = "syncOffBannerDismissed"
     }
 }

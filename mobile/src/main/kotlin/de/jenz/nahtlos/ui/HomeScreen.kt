@@ -105,6 +105,8 @@ class HomeViewModel @Inject constructor(
     val subscribe: StateFlow<SubscribeState> = _subscribe.asStateFlow()
     val indexEnabled = settingsStore.observe().map { it.podcastIndexKey.isNotBlank() && it.podcastIndexSecret.isNotBlank() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), settingsStore.read().podcastIndexKey.isNotBlank())
+    private val _syncOffBannerDismissed = MutableStateFlow(settingsStore.syncOffBannerDismissed())
+    val syncOffBannerDismissed: StateFlow<Boolean> = _syncOffBannerDismissed.asStateFlow()
     private val _hits = MutableStateFlow<List<PodcastHit>>(emptyList())
     val hits: StateFlow<List<PodcastHit>> = _hits.asStateFlow()
     private val dailyRefresh = Mutex()
@@ -173,6 +175,11 @@ class HomeViewModel @Inject constructor(
 
     fun dismissSubscribeError() {
         if (_subscribe.value is SubscribeState.Error) _subscribe.value = SubscribeState.Idle
+    }
+
+    fun dismissSyncOffBanner() {
+        settingsStore.dismissSyncOffBanner()
+        _syncOffBannerDismissed.value = true
     }
 
     fun play(episodeKey: String) {
@@ -247,6 +254,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenPlaylist: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onSendToCar: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val chrome = LocalChrome.current
@@ -256,6 +264,7 @@ fun HomeScreen(
     val subscribe by viewModel.subscribe.collectAsStateWithLifecycle()
     val indexEnabled by viewModel.indexEnabled.collectAsStateWithLifecycle()
     val hits by viewModel.hits.collectAsStateWithLifecycle()
+    val syncOffDismissed by viewModel.syncOffBannerDismissed.collectAsStateWithLifecycle()
     val selection = rememberSelection()
     var confirmUnsubscribe by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
@@ -345,6 +354,13 @@ fun HomeScreen(
                                         exportOpml.launch("nahtlos.opml")
                                     },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text("Ans Auto senden") },
+                                    onClick = {
+                                        showOverflow = false
+                                        onSendToCar()
+                                    },
+                                )
                             }
                         }
                     }
@@ -353,7 +369,12 @@ fun HomeScreen(
                     Text(text, color = chrome.onPage, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 }
                 RefreshBanner(podcasts, onRetryFailed = viewModel::retryFailed)
-                StatusBanner(status) { viewModel.onForeground() }
+                StatusBanner(
+                    status = status,
+                    syncOffDismissed = syncOffDismissed,
+                    onRetry = { viewModel.onForeground() },
+                    onDismissSyncOff = viewModel::dismissSyncOffBanner,
+                )
                 if (podcasts.isNotEmpty() || continueRows.isNotEmpty()) GestureHint(Modifier.padding(horizontal = 16.dp))
                 when {
                     status.syncing && podcasts.isEmpty() && continueRows.isEmpty() -> LoadingState("Abos werden geholt …")
@@ -411,16 +432,29 @@ fun HomeScreen(
 }
 
 @Composable
-private fun StatusBanner(status: SyncStatus, onRetry: () -> Unit) {
+private fun StatusBanner(
+    status: SyncStatus,
+    syncOffDismissed: Boolean,
+    onRetry: () -> Unit,
+    onDismissSyncOff: () -> Unit,
+) {
     val chrome = LocalChrome.current
     val text = when {
-        !status.configured -> "Sync aus. Server-URL und Token stehen in den Einstellungen. Die Position bleibt lokal erhalten."
+        !status.configured && !syncOffDismissed -> "Sync aus. Alles läuft lokal. Ein eigener Server gleicht Telefon und Auto ab."
+        !status.configured -> null
         status.lastError != null -> status.lastError
         status.pending > 0 -> "Offline: ${status.pending} Position${if (status.pending == 1) "" else "en"} wartet auf Netz."
         else -> null
     } ?: return
     FrameCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth()) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = chrome.muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = chrome.muted, modifier = Modifier.weight(1f))
+            if (!status.configured) {
+                FrameTile(onClick = onDismissSyncOff, size = 40.dp) {
+                    Text("×", color = chrome.onPage, style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
         if (status.configured && status.lastError != null) {
             FrameButton("Erneut versuchen", onClick = onRetry, primary = false, modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
         }

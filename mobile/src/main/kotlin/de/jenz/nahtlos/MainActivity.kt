@@ -42,6 +42,7 @@ import de.jenz.nahtlos.ui.NahtlosTheme
 import de.jenz.nahtlos.ui.PairScreen
 import de.jenz.nahtlos.ui.PlayerScreen
 import de.jenz.nahtlos.ui.PlaylistScreen
+import de.jenz.nahtlos.ui.SendToCarScreen
 import de.jenz.nahtlos.ui.SettingsScreen
 import de.jenz.nahtlos.ui.ThemeViewModel
 
@@ -101,6 +102,7 @@ private fun AppNav() {
                     onOpenSettings = { nav.navigate("settings") },
                     onOpenPlaylist = { nav.navigate("playlist") },
                     onOpenDownloads = { nav.navigate("downloads") },
+                    onSendToCar = { nav.navigate("send-to-car") },
                     viewModel = homeViewModel,
                 )
             }
@@ -150,6 +152,9 @@ private fun AppNav() {
             }
             composable("pair") {
                 PairScreen(onBack = { nav.popBackStack() })
+            }
+            composable("send-to-car") {
+                SendToCarScreen(onBack = { nav.popBackStack() })
             }
         }
         if (showMini) {
