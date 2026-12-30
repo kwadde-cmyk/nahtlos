@@ -30,6 +30,7 @@ import de.jenz.nahtlos.core.AppLog
 import de.jenz.nahtlos.core.PlaybackLog
 import de.jenz.nahtlos.core.artwork.ArtworkStore
 import de.jenz.nahtlos.core.Payments
+import de.jenz.nahtlos.core.feed.DailyFeedRefreshScheduler
 import de.jenz.nahtlos.core.feed.FeedRepository
 import de.jenz.nahtlos.core.wallet.BoostService
 import de.jenz.nahtlos.wallet.SecretScrub
@@ -37,6 +38,7 @@ import de.jenz.nahtlos.core.playlist.DownloadScheduler
 import de.jenz.nahtlos.core.playlist.DownloadStore
 import de.jenz.nahtlos.diagnose.DiagnoseText
 import de.jenz.nahtlos.playback.AudioSource
+import de.jenz.nahtlos.playback.AutomotiveBrowse
 import de.jenz.nahtlos.playback.HeaderKind
 import de.jenz.nahtlos.playback.PlaybackRecovery
 import de.jenz.nahtlos.core.net.Net
@@ -73,6 +75,7 @@ class PodcastMediaLibraryService : MediaLibraryService() {
     @Inject lateinit var feeds: FeedRepository
     @Inject lateinit var artwork: ArtworkStore
     @Inject lateinit var boosts: BoostService
+    @Inject lateinit var dailyFeeds: DailyFeedRefreshScheduler
     @Volatile private var currentMediaId: String? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -304,6 +307,8 @@ class PodcastMediaLibraryService : MediaLibraryService() {
             publishSessionExtras()
         }
         scope.launch(Dispatchers.IO) {
+            runCatching { dailyFeeds.maybeSchedule() }
+            runCatching { sync.clearOutboxWithoutServer() }
             runCatching { sync.pullAndMerge(force = true) }
             adoptLatestIfIdle()
             warmContinueListening()
@@ -799,8 +804,8 @@ class PodcastMediaLibraryService : MediaLibraryService() {
     }
 
     private suspend fun automotiveRoot(): List<MediaItem> {
-        if (!settings.read().configured) {
-            return listOf(browser.setupNote(), browser.browseFolder())
+        if (AutomotiveBrowse.usesLocalFolders(settings.read().configured)) {
+            return browser.children(LibraryIds.ROOT)
         }
         val currentId = currentMediaId?.takeIf { !LibraryIds.isFolder(it) }
         val current = currentId?.let { browser.resolvePlayable(it) }

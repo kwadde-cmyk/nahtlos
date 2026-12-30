@@ -22,7 +22,7 @@ Absturz- und Diagnose-Texte bleiben auf dem Gerät, bis du sie selbst teilst. De
 
 ## Weitergabe
 
-Keine Tracker, keine Werbenetzwerke, kein Verkauf von Daten. Netzwerkverkehr gibt es zum selbst gewählten Sync-Server, zu den Podcast-Feeds, optional zum Podcast Index und, wenn Boosts an sind, zum Wallet-Relay aus dem NWC-Link.
+Keine Tracker, keine Werbenetzwerke, kein Verkauf von Daten. Netzwerkverkehr gibt es zum selbst gewählten Sync-Server, zu den Podcast-Feeds, optional zum Podcast Index und, wenn Boosts an sind, zum Wallet-Relay aus dem NWC-Link. Der einmalige Übertrag vom Telefon ans Auto schickt Abos und Playlist verschlüsselt über öffentliche Nostr-Relays, ohne Sync-Server.
 
 ---
 

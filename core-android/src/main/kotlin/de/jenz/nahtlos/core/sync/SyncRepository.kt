@@ -27,7 +27,9 @@ import de.jenz.nahtlos.model.ProgressStatus
 import de.jenz.nahtlos.model.SyncEvent
 import de.jenz.nahtlos.model.NahtlosJson
 import de.jenz.nahtlos.sync.OutboxPlanner
+import de.jenz.nahtlos.sync.OutboxPolicy
 import de.jenz.nahtlos.sync.ProgressResolver
+import de.jenz.nahtlos.sync.SubscriptionReconcile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +86,14 @@ class SyncRepository @Inject constructor(
             settings.observe().collect { current ->
                 _status.update { it.copy(configured = current.configured) }
             }
+        }
+        scope.launch { clearOutboxWithoutServer() }
+    }
+
+    suspend fun clearOutboxWithoutServer() {
+        if (OutboxPolicy.shouldClearOnStart(settings.read().configured)) {
+            db.outbox().clearAll()
+            _status.update { it.copy(pending = 0, configured = false) }
         }
     }
 
@@ -295,8 +305,10 @@ class SyncRepository @Inject constructor(
                 false
             } else {
                 db.progress().upsert(progress.toProgressEntity())
-                db.outbox().deleteEpisode(progress.episodeKey)
-                db.outbox().insert(progress.toOutbox(progress.podcastGuid, progress.episodeGuid, progress.feedUrl))
+                if (OutboxPolicy.shouldQueue(settings.read().configured)) {
+                    db.outbox().deleteEpisode(progress.episodeKey)
+                    db.outbox().insert(progress.toOutbox(progress.podcastGuid, progress.episodeGuid, progress.feedUrl))
+                }
                 true
             }
         }
@@ -441,10 +453,23 @@ class SyncRepository @Inject constructor(
             feeds.rememberOutlines(missing)
             feedRefresh.schedule()
         }
-        for (podcast in db.podcasts().all()) {
-            if (podcast.needsSync) continue
-            if (podcast.feedUrl in pendingDeletes) continue
-            if (podcast.feedUrl !in remoteUrls) feeds.deleteLocal(podcast.id)
+        val local = db.podcasts().all()
+        if (SubscriptionReconcile.keepLocalAndUpload(remote.size, local.size)) {
+            for (podcast in local) {
+                if (podcast.feedUrl in pendingDeletes) continue
+                api.putSubscription(current, podcast.toSubscription())
+                db.podcasts().setNeedsSync(podcast.id, false)
+            }
+            AppLog.record("Sync", "Serverliste leer, ${local.size} lokale Abos behalten und hochgeladen.")
+            return
+        }
+        val drop = SubscriptionReconcile.localUrlsToDelete(
+            remoteUrls = remoteUrls,
+            local = local.map { SubscriptionReconcile.LocalSubscription(it.feedUrl, it.needsSync) },
+            pendingDeletes = pendingDeletes,
+        ).toSet()
+        for (podcast in local) {
+            if (podcast.feedUrl in drop) feeds.deleteLocal(podcast.id)
         }
     }
 

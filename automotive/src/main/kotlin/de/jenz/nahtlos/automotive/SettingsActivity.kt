@@ -149,7 +149,7 @@ private fun CarSettings(
                     if (next == null) leave() else nav = next
                 },
                 onMediaCenter = leave,
-                showMediaCenter = nav.visible == AutoScreen.Pairing || nav.visible == AutoScreen.Wallet || nav.visible == AutoScreen.Nostr,
+                showMediaCenter = nav.visible == AutoScreen.Pairing || nav.visible == AutoScreen.Wallet || nav.visible == AutoScreen.Nostr || nav.visible == AutoScreen.Transfer,
             )
             when (nav.visible) {
                 AutoScreen.Locked -> Column(Modifier.padding(horizontal = 48.dp, vertical = 28.dp)) {
@@ -190,7 +190,15 @@ private fun CarSettings(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 48.dp, vertical = 12.dp),
                 ) {
-                    CarNostr(nostrModel)
+                    CarNostr(nostrModel, configured = state.configured)
+                }
+                AutoScreen.Transfer -> Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 48.dp, vertical = 12.dp),
+                ) {
+                    CarReceiveScreen(onDone = { nav = nav.back() ?: nav })
                 }
                 AutoScreen.Wallet -> Column(
                     Modifier
@@ -198,7 +206,12 @@ private fun CarSettings(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 48.dp, vertical = 12.dp),
                 ) {
-                    WalletReceive(driving = false)
+                    if (!state.configured) {
+                        Text("Wallet vom Handy", style = MaterialTheme.typography.headlineLarge)
+                        Text("Benötigt einen gekoppelten Server", modifier = Modifier.padding(top = 8.dp))
+                    } else {
+                        WalletReceive(driving = false)
+                    }
                 }
                 AutoScreen.Settings -> {
                     var tab by remember { mutableIntStateOf(0) }
@@ -221,8 +234,8 @@ private fun CarSettings(
                         ) {
                             when (tab) {
                                 0 -> SyncTab(state, viewModel, url, { url = it }, token, { token = it }, nav, { nav = it })
-                                1 -> NostrTab(nostrModel)
-                                2 -> WalletTab(wallet, walletModel, sender, { sender = it }, defaultSats, { defaultSats = it }, budget, { budget = it })
+                                1 -> NostrTab(nostrModel, state.configured)
+                                2 -> WalletTab(wallet, walletModel, sender, { sender = it }, defaultSats, { defaultSats = it }, budget, { budget = it }, state.configured)
                                 3 -> PlaybackTab(state, viewModel, buffer, { buffer = it }, unmetered, { unmetered = it }, limit, { limit = it }, deleteHours, { deleteHours = it }, horizon, { horizon = it })
                                 4 -> LogsTab(
                                     diagnose,
@@ -259,10 +272,16 @@ private fun SyncTab(
     LaunchedEffect(Unit) { viewModel.refreshDevices() }
     Text("Sync", style = MaterialTheme.typography.headlineSmall)
     AutoActionButton(
+        label = "Vom Telefon übernehmen",
+        onClick = { onNav(nav.openTransfer()) },
+        modifier = Modifier.fillMaxWidth().height(64.dp).padding(top = 12.dp),
+        primary = true,
+    )
+    AutoActionButton(
         label = if (state.configured) "Erneut koppeln" else "Handy koppeln",
         onClick = { onNav(nav.openPairing()) },
         modifier = Modifier.fillMaxWidth().height(64.dp).padding(top = 12.dp),
-        primary = true,
+        primary = false,
     )
     OutlinedTextField(
         colors = autoFieldColors(),
@@ -329,9 +348,16 @@ private fun SyncTab(
 }
 
 @Composable
-private fun NostrTab(nostrModel: de.jenz.nahtlos.core.nostr.NostrViewModel) {
+private fun NostrTab(
+    nostrModel: de.jenz.nahtlos.core.nostr.NostrViewModel,
+    configured: Boolean,
+) {
     val ui by nostrModel.state.collectAsStateWithLifecycle()
     Text("Nostr", style = MaterialTheme.typography.headlineSmall)
+    if (!configured) {
+        Text("Benötigt einen gekoppelten Server", modifier = Modifier.padding(top = 8.dp))
+        return
+    }
     Text(
         if (ui.loggedIn) "Verbunden als ${ui.name}" else "Nicht verbunden.",
         modifier = Modifier.padding(top = 8.dp),
@@ -363,8 +389,13 @@ private fun WalletTab(
     onDefaultSats: (String) -> Unit,
     budget: String,
     onBudget: (String) -> Unit,
+    configured: Boolean,
 ) {
     Text("Wallet", style = MaterialTheme.typography.headlineSmall)
+    if (!configured) {
+        Text("Benötigt einen gekoppelten Server", modifier = Modifier.padding(top = 8.dp))
+        return
+    }
     if (wallet.connected) {
         Text(listOf(wallet.alias.ifBlank { "Wallet" }, wallet.balanceLabel).filter { it.isNotBlank() }.joinToString(" · "), modifier = Modifier.padding(top = 8.dp))
         Text("Heute ${wallet.spentToday} von ${wallet.dailyBudget} sats.")

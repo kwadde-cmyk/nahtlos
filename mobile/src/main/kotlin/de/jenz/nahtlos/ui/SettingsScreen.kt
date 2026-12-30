@@ -323,7 +323,7 @@ private fun SyncTabContent(
     FrameButton("Auto koppeln", onClick = onOpenPairing, primary = false, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(20.dp))
     Text(
-        "Im Auto reicht dieselbe URL und dasselbe Token. Ohne Eintrag bleibt der Browse-Baum leer und bietet „Server einrichten“ an.",
+        "Im Auto reicht dieselbe URL und dasselbe Token. Ohne Server bleibt die Bibliothek lokal nutzbar. Abos und Playlist kommen dann einmalig vom Telefon.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

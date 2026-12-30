@@ -132,7 +132,7 @@ fun CarPairing(
             modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
         )
         if (serverUrl.isBlank()) {
-            Text("Noch keine Server-Adresse. Unten eintragen oder NAHTLOS_DEFAULT_SERVER beim Bauen setzen.")
+            Text("Noch keine Server-Adresse. Die Bibliothek funktioniert auch ohne Sync.")
             return@Column
         }
         if (configured && ui.phase == "idle") {

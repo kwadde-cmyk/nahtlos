@@ -18,11 +18,13 @@ data class AutoNav(
 
     fun openNostr(): AutoNav = if (driving) this else copy(parked = AutoScreen.Nostr)
 
+    fun openTransfer(): AutoNav = if (driving) this else copy(parked = AutoScreen.Transfer)
+
     fun withDriving(nowDriving: Boolean): AutoNav = copy(driving = nowDriving)
 
     fun back(): AutoNav? = when {
         driving -> null
-        parked == AutoScreen.Pairing || parked == AutoScreen.Wallet || parked == AutoScreen.Nostr -> copy(parked = AutoScreen.Settings)
+        parked == AutoScreen.Pairing || parked == AutoScreen.Wallet || parked == AutoScreen.Nostr || parked == AutoScreen.Transfer -> copy(parked = AutoScreen.Settings)
         else -> null
     }
 
@@ -32,4 +34,4 @@ data class AutoNav(
     }
 }
 
-enum class AutoScreen { Settings, Pairing, Wallet, Nostr, Locked }
+enum class AutoScreen { Settings, Pairing, Wallet, Nostr, Transfer, Locked }
