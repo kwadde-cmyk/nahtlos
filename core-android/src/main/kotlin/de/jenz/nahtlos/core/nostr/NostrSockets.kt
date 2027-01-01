@@ -4,14 +4,17 @@ import de.jenz.nahtlos.nostr.NostrKeys
 import de.jenz.nahtlos.nostr.PodcastNostr
 import de.jenz.nahtlos.wallet.SignedEvent
 import de.jenz.nahtlos.nostr.Nip46Messages
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -22,14 +25,36 @@ import okhttp3.WebSocketListener
 /** Relays sprechen JSON. Ein ausgefallenes Relay lässt die anderen weiterlaufen. */
 class NostrSockets(private val http: OkHttpClient) {
     suspend fun query(relays: List<String>, filters: List<String>, timeoutMs: Long): List<SignedEvent> = coroutineScope {
-        relays.distinct().map { relay ->
-            async { runCatching { read(relay, filters, timeoutMs) }.getOrDefault(emptyList()) }
-        }.awaitAll().flatten().distinctBy { it.id }
+        val found = Collections.synchronizedList(mutableListOf<SignedEvent>())
+        val jobs = relays.distinct().map { relay ->
+            launch {
+                val events = try {
+                    read(relay, filters, timeoutMs)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                found.addAll(events)
+            }
+        }
+        withTimeoutOrNull(timeoutMs) { jobs.joinAll() }
+        jobs.forEach { job -> if (job.isActive) job.cancel() }
+        jobs.joinAll()
+        found.distinctBy { it.id }
     }
 
     suspend fun publish(relays: List<String>, event: SignedEvent, timeoutMs: Long): Int = coroutineScope {
         relays.distinct().map { relay ->
-            async { runCatching { accepted(relay, event, timeoutMs) }.getOrDefault(false) }
+            async {
+                try {
+                    accepted(relay, event, timeoutMs)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+            }
         }.awaitAll().count { it }
     }
 
@@ -95,11 +120,13 @@ class NostrSockets(private val http: OkHttpClient) {
     }
 
     private suspend fun read(relay: String, filters: List<String>, timeoutMs: Long): List<SignedEvent> {
-        val socket = connect(relay) ?: return emptyList()
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000
+        val connectBudget = remainingMs(deadline).coerceAtMost(CONNECT_TIMEOUT_MS)
+        if (connectBudget <= 0) return emptyList()
+        val socket = connect(relay, connectBudget) ?: return emptyList()
         try {
             socket.send("""["REQ","nahtlos",${filters.joinToString(",")}]""")
             val found = mutableListOf<SignedEvent>()
-            val deadline = System.nanoTime() + timeoutMs * 1_000_000
             while (true) {
                 val left = deadline - System.nanoTime()
                 if (left <= 0) return found
@@ -226,7 +253,7 @@ class NostrSockets(private val http: OkHttpClient) {
         }
     }
 
-    private suspend fun connect(relay: String): Socket? {
+    private suspend fun connect(relay: String, timeoutMs: Long = CONNECT_TIMEOUT_MS): Socket? {
         if (!relay.startsWith("wss://") && !relay.startsWith("ws://")) return null
         val incoming = Channel<String>(Channel.BUFFERED)
         val opened = CompletableDeferred<Unit>()
@@ -249,7 +276,10 @@ class NostrSockets(private val http: OkHttpClient) {
             }
         })
         val ready = try {
-            withTimeoutOrNull(8_000) { opened.await() }
+            withTimeoutOrNull(timeoutMs.coerceAtLeast(1)) { opened.await() }
+        } catch (cancelled: CancellationException) {
+            web.cancel()
+            throw cancelled
         } catch (_: Exception) {
             web.cancel()
             return null
@@ -259,6 +289,13 @@ class NostrSockets(private val http: OkHttpClient) {
             return null
         }
         return Socket(web, incoming)
+    }
+
+    private fun remainingMs(deadlineNanos: Long): Long =
+        ((deadlineNanos - System.nanoTime()) / 1_000_000).coerceAtLeast(0)
+
+    private companion object {
+        const val CONNECT_TIMEOUT_MS = 8_000L
     }
 
     private class Socket(val web: WebSocket, val incoming: Channel<String>) {
