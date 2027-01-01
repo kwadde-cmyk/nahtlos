@@ -81,7 +81,7 @@ fun CommentsSection(
                 }
             }
         }
-        if (ui.loading) {
+        if (ui.showsBlockingLoad(episodeGuid)) {
             Row(
                 Modifier.padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -98,7 +98,7 @@ fun CommentsSection(
                 )
             }
         }
-        if (!ui.loading && ui.comments.isEmpty()) {
+        if (!ui.showsBlockingLoad(episodeGuid) && ui.comments.isEmpty()) {
             Text("Noch keine Kommentare. Fountain-Kommentare erscheinen mit derselben GUID.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (ui.notice.isNotBlank() && !ui.notice.startsWith("Zap gesendet") && !ui.notice.startsWith("Zap unklar")) {

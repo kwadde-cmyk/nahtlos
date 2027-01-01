@@ -1,5 +1,6 @@
 package de.jenz.nahtlos.core.nostr
 
+import de.jenz.nahtlos.core.AppLog
 import de.jenz.nahtlos.nostr.CommentAuthor
 import de.jenz.nahtlos.nostr.EpisodeComment
 import kotlinx.coroutines.CancellationException
@@ -8,7 +9,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class NostrFeedState(
     val comments: List<EpisodeComment> = emptyList(),
@@ -26,6 +29,7 @@ data class NostrFeedState(
  */
 class NostrFeedSession(
     private val scope: CoroutineScope,
+    private val timeoutMs: Long = LOAD_TIMEOUT_MS,
     private val fetch: suspend (String) -> LoadedComments,
 ) {
     private val _state = MutableStateFlow(NostrFeedState())
@@ -62,30 +66,58 @@ class NostrFeedSession(
 
     private fun startFetch(guid: String, gen: Int) {
         _state.value = _state.value.copy(loading = true)
-        loadJob = scope.launch {
-            val loaded = try {
-                fetch(guid)
+        AppLog.record("Nostr", "Feed laden Start, Generation $gen.")
+        val job = scope.launch {
+            try {
+                val loaded = withTimeoutOrNull(timeoutMs) { fetch(guid) }
+                if (!isCurrentLoad(gen, guid)) return@launch
+                if (loaded == null) {
+                    AppLog.record(
+                        "Nostr",
+                        "Feed laden Timeout, Generation $gen, ${_state.value.comments.size} Kommentare.",
+                    )
+                    return@launch
+                }
+                _state.value = _state.value.copy(
+                    comments = loaded.thread.comments,
+                    authors = loaded.authors,
+                    episodeLikes = loaded.thread.episodeLikes,
+                    episodeZaps = loaded.thread.episodeZaps,
+                    loadedGuid = guid,
+                    loading = false,
+                )
+                AppLog.record(
+                    "Nostr",
+                    "Feed laden Ende, Generation $gen, ${loaded.thread.comments.size} Kommentare.",
+                )
             } catch (cancelled: CancellationException) {
+                AppLog.record("Nostr", "Feed laden Abbruch, Generation $gen.")
                 throw cancelled
             } catch (error: Exception) {
                 if (isCurrentLoad(gen, guid)) {
-                    _state.value = _state.value.copy(loading = false)
+                    AppLog.record("Nostr", "Feed laden fehlgeschlagen, Generation $gen.")
                     onLoadError?.invoke(error)
                 }
-                return@launch
+            } finally {
+                finishLoading(gen, guid)
             }
-            if (!isCurrentLoad(gen, guid)) return@launch
-            _state.value = _state.value.copy(
-                comments = loaded.thread.comments,
-                authors = loaded.authors,
-                episodeLikes = loaded.thread.episodeLikes,
-                episodeZaps = loaded.thread.episodeZaps,
-                loadedGuid = guid,
-                loading = false,
-            )
+        }
+        loadJob = job
+        job.invokeOnCompletion { finishLoading(gen, guid) }
+    }
+
+    private fun finishLoading(gen: Int, guid: String) {
+        if (!isCurrentLoad(gen, guid)) return
+        _state.update { current ->
+            if (current.loading) current.copy(loading = false) else current
         }
     }
 
     private fun isCurrentLoad(gen: Int, guid: String): Boolean =
         gen == generation && guid == _state.value.boundGuid
+
+    companion object {
+        /** Hängt der Abruf, endet der Indikator trotzdem. Der eigentliche Abruf liefert vorher ein Teilergebnis. */
+        const val LOAD_TIMEOUT_MS = 15_000L
+    }
 }

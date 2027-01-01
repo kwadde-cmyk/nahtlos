@@ -261,6 +261,15 @@ class NostrViewModelTest {
     }
 
     @Test
+    fun blockingLoadHidesWhenThisEpisodeAlreadyHasAStand() {
+        val loaded = NostrUi(loading = true, loadedGuid = "folge-a")
+        assertFalse(loaded.showsBlockingLoad("folge-a"))
+        assertTrue(NostrUi(loading = true).showsBlockingLoad("folge-a"))
+        assertFalse(NostrUi(loading = false, loadedGuid = "folge-a").showsBlockingLoad("folge-a"))
+        assertTrue(loaded.showsBlockingLoad("folge-b"))
+    }
+
+    @Test
     fun ostrichDrawableUsesTheApprovedPath() {
         val xml = listOf(
             File("src/main/res/drawable/ic_nostr_ostrich.xml"),

@@ -39,6 +39,12 @@ data class NostrUi(
     val loading: Boolean = false,
 ) {
     override fun toString(): String = "NostrUi(loggedIn=$loggedIn, name=$name)"
+
+    /** Vollindikator nur, solange für diese GUID noch kein Stand da ist. */
+    fun showsBlockingLoad(episodeGuid: String?): Boolean {
+        val guid = episodeGuid?.trim().orEmpty()
+        return loading && (guid.isBlank() || loadedGuid != guid)
+    }
 }
 
 @HiltViewModel

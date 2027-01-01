@@ -126,17 +126,14 @@ class NostrRepository @Inject constructor(
         identity.saveProfile(author.name.ifBlank { current.userPubkey.take(8) }, author.picture)
     }
 
-    suspend fun load(episodeGuid: String): LoadedComments {
-        if (episodeGuid.isBlank()) return LoadedComments()
-        val relays = relays()
-        val first = sockets.query(relays, PodcastNostr.commentFilters(episodeGuid), 7_000)
-        val ids = first.filter { it.kind == 1 || it.kind == 1111 }.map { it.id }
-        val second = if (ids.isEmpty()) emptyList() else sockets.query(relays, PodcastNostr.threadFilters(ids), 7_000)
-        val events = (first + second).filter { NostrKeys.valid(it) }.distinctBy { it.id }
-        val thread = PodcastNostr.thread(events, episodeGuid)
-        val people = thread.comments.flatMap { comment -> listOf(comment.pubkey) + comment.replies.map { it.pubkey } }.toSet()
-        return LoadedComments(thread, authors(people, relays))
-    }
+    suspend fun load(episodeGuid: String): LoadedComments =
+        NostrFeedLoader.load(
+            episodeGuid = episodeGuid,
+            relays = relays(),
+            query = { relayList, filters, timeoutMs ->
+                sockets.query(relayList, filters, timeoutMs)
+            },
+        )
 
     suspend fun publish(draft: NostrDraft) {
         val onThisDevice = identity.read().amber
@@ -271,15 +268,6 @@ class NostrRepository @Inject constructor(
         val element = runCatching { jsonParser.parseToJsonElement(raw) }.getOrNull() as? kotlinx.serialization.json.JsonObject
             ?: return null
         return PodcastNostr.parseEvent(element)
-    }
-
-    private suspend fun authors(people: Set<String>, relays: List<String>): Map<String, CommentAuthor> {
-        if (people.isEmpty()) return emptyMap()
-        val listed = people.joinToString(",") { "\"$it\"" }
-        val found = sockets.query(relays, listOf("""{"kinds":[0],"authors":[$listed],"limit":${people.size}}"""), 6_000)
-        return found.filter { it.kind == 0 && it.pubkey in people && NostrKeys.valid(it) }
-            .groupBy { it.pubkey }
-            .mapValues { (_, events) -> PodcastNostr.profile(events.maxBy { it.createdAt }.content) }
     }
 
     private fun fetch(url: String): String {

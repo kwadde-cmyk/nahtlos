@@ -45,7 +45,7 @@ fun CarComments(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
-        if (ui.loading) {
+        if (ui.showsBlockingLoad(episodeGuid)) {
             Row(
                 Modifier.padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -63,7 +63,7 @@ fun CarComments(
                 )
             }
         }
-        if (!ui.loading && ui.comments.isEmpty()) {
+        if (!ui.showsBlockingLoad(episodeGuid) && ui.comments.isEmpty()) {
             Text(
                 "Noch keine Kommentare auf den Relays.",
                 fontSize = AutoDrive.BODY_SP.sp,
