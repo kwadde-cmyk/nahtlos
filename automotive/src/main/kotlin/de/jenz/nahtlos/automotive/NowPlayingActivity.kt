@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -220,7 +221,7 @@ private fun NowPlaying(
         val something = playback.title.isNotBlank() || !playback.episodeKey.isNullOrBlank()
         val screenWidth = maxWidth
         val screenHeight = maxHeight
-        val coverEdge = AutoDrive.portraitCoverEdgeDp(screenWidth.value.toInt(), screenHeight.value.toInt()).dp
+        val coverEdge = AutoDrive.coverHalfWidthDp(screenWidth.value.toInt()).dp
         val showLike = nostrUi.loggedIn && !episodeGuid.isNullOrBlank()
         val showZap = showLike && Payments.enabled && !zapAddress.isNullOrBlank()
         val onMenuTap: (CarMenu) -> Unit = { tapped ->
@@ -254,22 +255,16 @@ private fun NowPlaying(
                 sending = false
             }
         }
+        val openSettings = {
+            context.startActivity(AutomotiveSetup.preferencesIntent(context.packageName))
+        }
+        val openLibrary = { MediaCenterExit.open(context) }
         Column(
             Modifier
                 .fillMaxSize()
                 .imePadding()
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TopTile("Einstellungen", Icons.Outlined.Settings) {
-                    context.startActivity(AutomotiveSetup.preferencesIntent(context.packageName))
-                }
-                TopTile("Bibliothek", Icons.AutoMirrored.Outlined.MenuBook) { MediaCenterExit.open(context) }
-            }
             val headline = nostrUi.notice.ifBlank { banner }
             headline?.let { text ->
                 Text(
@@ -312,6 +307,13 @@ private fun NowPlaying(
                         textAlign = TextAlign.Center,
                         color = Muted,
                     )
+                    Row(
+                        Modifier.padding(top = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(AutoDrive.TRANSPORT_GAP_DP.dp),
+                    ) {
+                        ControlTile("Einstellungen", Icons.Outlined.Settings, 76.dp, openSettings, Modifier.width(76.dp))
+                        ControlTile("Bibliothek", Icons.AutoMirrored.Outlined.MenuBook, 76.dp, openLibrary, Modifier.width(76.dp))
+                    }
                 }
             } else if (landscape) {
                 LandscapePlayer(
@@ -322,6 +324,8 @@ private fun NowPlaying(
                     skipBackSec = skipBackSec,
                     skipForwardSec = skipForwardSec,
                     player = player,
+                    onSettings = openSettings,
+                    onLibrary = openLibrary,
                     activeMenu = activeMenu ?: CarMenu.Shownotes,
                     onMenuTap = onMenuTap,
                     notes = notes,
@@ -351,6 +355,8 @@ private fun NowPlaying(
                     skipBackSec = skipBackSec,
                     skipForwardSec = skipForwardSec,
                     player = player,
+                    onSettings = openSettings,
+                    onLibrary = openLibrary,
                     openMenu = openMenu,
                     onMenuTap = onMenuTap,
                     notes = notes,
@@ -385,6 +391,8 @@ private fun ColumnScope.PortraitPlayer(
     skipBackSec: Int,
     skipForwardSec: Int,
     player: PlayerConnection,
+    onSettings: () -> Unit,
+    onLibrary: () -> Unit,
     openMenu: CarMenu?,
     onMenuTap: (CarMenu) -> Unit,
     notes: String,
@@ -406,60 +414,76 @@ private fun ColumnScope.PortraitPlayer(
     onComment: (String) -> Unit,
     onBoost: () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 18.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Cover(playback.artworkUri, coverEdge)
-        Column(
-            Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+    Column(Modifier.weight(1f).fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(AutoDrive.COVER_INFO_GAP_DP.dp),
         ) {
-            EpisodeMeta(playback, showTitle, titleSize = 26.sp, episodeSize = 18.sp)
-            Progress(playback)
-            TimeRow(playback)
-            TransportControls(player, skipBackSec, skipForwardSec)
+            Cover(playback.artworkUri, coverEdge)
+            Column(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                EpisodeMeta(playback, showTitle, titleSize = 26.sp, episodeSize = 18.sp)
+                Progress(playback)
+                TimeRow(playback)
+                PlayerControls(
+                    player = player,
+                    skipBackSec = skipBackSec,
+                    skipForwardSec = skipForwardSec,
+                    onSettings = onSettings,
+                    onLibrary = onLibrary,
+                )
+            }
+        }
+        MenuButtons(
+            selected = openMenu,
+            onMenuTap = onMenuTap,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
+        )
+        Surface(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            shape = CardShape,
+            color = CardFill,
+            border = BorderStroke(Hairline, Frame),
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                MenuBody(
+                    menu = openMenu,
+                    playback = playback,
+                    player = player,
+                    notes = notes,
+                    chapters = chapters,
+                    people = people,
+                    showLike = showLike,
+                    showZap = showZap,
+                    episodeGuid = episodeGuid,
+                    podcastGuid = podcastGuid,
+                    showTitle = showTitle,
+                    page = page,
+                    zapAddress = zapAddress,
+                    nostr = nostr,
+                    nostrBusy = nostrBusy,
+                    comment = comment,
+                    phrases = phrases,
+                    sending = sending,
+                    amountText = amountText,
+                    onAmount = onAmount,
+                    onComment = onComment,
+                    onBoost = onBoost,
+                )
+                PlaybackError(playback.error)
+            }
         }
     }
-    Column(
-        Modifier
-            .weight(1f)
-            .fillMaxWidth()
-            .padding(top = 12.dp)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        MenuBody(
-            menu = openMenu,
-            playback = playback,
-            player = player,
-            notes = notes,
-            chapters = chapters,
-            people = people,
-            showLike = showLike,
-            showZap = showZap,
-            episodeGuid = episodeGuid,
-            podcastGuid = podcastGuid,
-            showTitle = showTitle,
-            page = page,
-            zapAddress = zapAddress,
-            nostr = nostr,
-            nostrBusy = nostrBusy,
-            comment = comment,
-            phrases = phrases,
-            sending = sending,
-            amountText = amountText,
-            onAmount = onAmount,
-            onComment = onComment,
-            onBoost = onBoost,
-        )
-        PlaybackError(playback.error)
-    }
-    MenuButtons(
-        selected = openMenu,
-        onMenuTap = onMenuTap,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-    )
 }
 
 @Composable
@@ -471,6 +495,8 @@ private fun ColumnScope.LandscapePlayer(
     skipBackSec: Int,
     skipForwardSec: Int,
     player: PlayerConnection,
+    onSettings: () -> Unit,
+    onLibrary: () -> Unit,
     activeMenu: CarMenu,
     onMenuTap: (CarMenu) -> Unit,
     notes: String,
@@ -529,7 +555,13 @@ private fun ColumnScope.LandscapePlayer(
                 Progress(playback)
                 TimeRow(playback)
                 Spacer(Modifier.weight(1f))
-                TransportControls(player, skipBackSec, skipForwardSec)
+                PlayerControls(
+                    player = player,
+                    skipBackSec = skipBackSec,
+                    skipForwardSec = skipForwardSec,
+                    onSettings = onSettings,
+                    onLibrary = onLibrary,
+                )
                 PlaybackError(playback.error)
             }
             LandscapeMenuPanel(
@@ -647,37 +679,54 @@ private fun TimeRow(playback: PlayerSnapshot) {
 }
 
 @Composable
-private fun TransportControls(
+private fun PlayerControls(
     player: PlayerConnection,
     skipBackSec: Int,
     skipForwardSec: Int,
+    onSettings: () -> Unit,
+    onLibrary: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val playback by player.state.collectAsStateWithLifecycle()
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        val buttonWidth = AutoDrive.transportButtonWidthDp(maxWidth.value.toInt()).dp
-        val buttonHeight = AutoDrive.transportButtonHeightDp(buttonWidth.value.toInt()).dp
+    BoxWithConstraints(modifier.fillMaxWidth().padding(top = 10.dp)) {
+        val share = AutoDrive.controlButtonWidthDp(maxWidth.value.toInt())
+        val buttonHeight = AutoDrive.transportButtonHeightDp(share).dp
         TransportRow {
             SkipButton(
                 seconds = skipBackSec,
                 forward = false,
                 contentDescription = "$skipBackSec Sekunden zurück",
-                buttonWidth = buttonWidth,
                 buttonHeight = buttonHeight,
+                modifier = Modifier.weight(1f),
                 onClick = player::seekBack,
             )
             PlayButton(
                 playing = playback.isPlaying,
-                buttonWidth = buttonWidth,
                 buttonHeight = buttonHeight,
+                modifier = Modifier.weight(1f),
                 onClick = player::toggle,
             )
             SkipButton(
                 seconds = skipForwardSec,
                 forward = true,
                 contentDescription = "$skipForwardSec Sekunden vor",
-                buttonWidth = buttonWidth,
                 buttonHeight = buttonHeight,
+                modifier = Modifier.weight(1f),
                 onClick = player::seekForward,
+            )
+            ControlTile(
+                "Einstellungen",
+                Icons.Outlined.Settings,
+                buttonHeight,
+                onSettings,
+                Modifier.weight(1f),
+            )
+            ControlTile(
+                "Bibliothek",
+                Icons.AutoMirrored.Outlined.MenuBook,
+                buttonHeight,
+                onLibrary,
+                Modifier.weight(1f),
             )
         }
     }
@@ -815,17 +864,17 @@ private fun MenuBody(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (showLike) {
-                            DriveButton(
-                                "Like",
-                                filled = false,
+                            FeedChip(
+                                label = "Like",
+                                accent = false,
                                 enabled = !nostrBusy,
                                 onClick = { nostr.likeEpisode(episodeGuid!!, podcastGuid) },
                             )
                         }
                         if (showZap) {
-                            DriveButton(
-                                nostr.state.value.zap.label(episodeGuid!!, "Zap ${nostr.defaultSats()}"),
-                                filled = true,
+                            FeedChip(
+                                label = nostr.state.value.zap.label(episodeGuid!!, "Zap ${nostr.defaultSats()}"),
+                                accent = true,
                                 enabled = !nostrBusy,
                                 onClick = {
                                     nostr.zap(
@@ -898,10 +947,16 @@ private fun PlaybackError(error: String?) {
 }
 
 @Composable
-private fun TopTile(label: String, icon: ImageVector, onClick: () -> Unit) {
+private fun ControlTile(
+    label: String,
+    icon: ImageVector,
+    buttonHeight: Dp,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(56.dp),
+        modifier = modifier.height(buttonHeight),
         shape = TileShape,
         color = TileFill,
         contentColor = Color.White,
@@ -964,7 +1019,7 @@ private fun MenuCard(
 }
 
 @Composable
-private fun TransportRow(content: @Composable () -> Unit) {
+private fun TransportRow(content: @Composable RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(AutoDrive.TRANSPORT_GAP_DP.dp, Alignment.CenterHorizontally),
@@ -1024,13 +1079,13 @@ private fun SkipButton(
     seconds: Int,
     forward: Boolean,
     contentDescription: String,
-    buttonWidth: Dp,
     buttonHeight: Dp,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(buttonWidth).height(buttonHeight),
+        modifier = modifier.height(buttonHeight),
         shape = TileShape,
         color = TileFill,
         contentColor = Color.White,
@@ -1047,13 +1102,13 @@ private fun SkipButton(
 @Composable
 private fun PlayButton(
     playing: Boolean,
-    buttonWidth: Dp,
     buttonHeight: Dp,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(buttonWidth).height(buttonHeight),
+        modifier = modifier.height(buttonHeight),
         shape = TileShape,
         color = TileFill,
         contentColor = Color.White,
@@ -1065,7 +1120,7 @@ private fun PlayButton(
             Icon(
                 if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 contentDescription = if (playing) "Pause" else "Play",
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(AutoDrive.PLAY_ICON_DP.dp),
                 tint = Color.White,
             )
         }
@@ -1075,7 +1130,7 @@ private fun PlayButton(
 @Composable
 private fun SkipGlyph(seconds: Int, forward: Boolean, contentDescription: String) {
     Box(
-        Modifier.size(52.dp).semantics { this.contentDescription = contentDescription },
+        Modifier.size(AutoDrive.SKIP_GLYPH_DP.dp).semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -1183,7 +1238,7 @@ private fun BoostAmountPicker(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = AutoDrive.BODY_SP.sp),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = AutoDrive.MENU_FIELD_SP.sp),
         colors = autoFieldColors(),
     )
 }
@@ -1201,7 +1256,7 @@ private fun AmountChip(label: String, selected: Boolean, onClick: () -> Unit) {
         tonalElevation = 0.dp,
     ) {
         Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, fontSize = AutoDrive.MENU_BODY_SP.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -1215,14 +1270,14 @@ private fun BoostCommentField(
     OutlinedTextField(
         value = text,
         onValueChange = { onText(it.take(BoostText.MESSAGE_MAX)) },
-        label = { Text("Kommentar zum Boost") },
+        label = { Text("Nachricht (optional)") },
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = AutoDrive.BODY_SP.sp),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = AutoDrive.MENU_FIELD_SP.sp),
         colors = autoFieldColors(),
     )
     Text(
         "Optional. Geht mit dem Boost an die Empfänger.",
-        fontSize = 16.sp,
+        fontSize = AutoDrive.MENU_META_SP.sp,
         color = Muted,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     )
@@ -1254,7 +1309,7 @@ private fun PhraseChip(label: String, onClick: () -> Unit) {
         tonalElevation = 0.dp,
     ) {
         Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, fontSize = AutoDrive.MENU_BODY_SP.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

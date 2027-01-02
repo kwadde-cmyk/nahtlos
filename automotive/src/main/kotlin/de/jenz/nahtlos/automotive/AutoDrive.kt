@@ -12,15 +12,32 @@ object AutoDrive {
     const val COVER_PARKED_DP = 200
     const val COVER_DRIVING_DP = 180
     const val COVER_MIN_DP = 72
-    const val COVER_WIDTH_FRACTION = 0.5f
+    const val COVER_WIDTH_FRACTION = 0.4f
     const val TRANSPORT_GAP_DP = 8
     const val TRANSPORT_COUNT = 3
+    const val CONTROL_COUNT = 5
+    const val CONTROL_MIN_DP = 76
+    const val TRANSPORT_SCALE = 0.8f
+    const val PLAY_ICON_DP = 30
+    const val SKIP_GLYPH_DP = 43
+    const val COVER_INFO_GAP_DP = 16
 
     /** Halbhohe Menütasten im Hoch- und Querformat. Bleibt über dem AAOS-Minimum von 76 dp. */
     const val MENU_CARD_HEIGHT_DP = 78
 
-    /** Kompakte Aktionstasten wie Senden, Like und Zap. */
+    /** Kompakte Aktionstasten wie Senden. */
     const val COMPACT_ACTION_HEIGHT_DP = 64
+
+    /** Like- und Zap-Chips im Nostr-Feed. */
+    const val FEED_CHIP_HEIGHT_DP = 48
+    const val FEED_CHIP_SP = 14
+
+    /** Schrift in den Menüs Nostr und Boost, angeglichen an Shownotes, Kapitel und Personen. */
+    const val MENU_TITLE_SP = 16
+    const val MENU_BODY_SP = 15
+    const val MENU_META_SP = 14
+    const val MENU_FIELD_SP = 15
+    const val COMPACT_LABEL_SP = 15
 
     /**
      * Platz für Titel, Zeiten, Transport und die Aktionsreihe, ohne Cover.
@@ -43,14 +60,14 @@ object AutoDrive {
         return (viewportHeightDp - CHROME_WITHOUT_COVER_DP).coerceIn(COVER_MIN_DP, cap)
     }
 
-    /** Quadratisches Cover über die halbe Bildschirmbreite, ohne festen dp-Deckel. */
+    /** Quadratisches Cover über 40 % der Bildschirmbreite, ohne festen dp-Deckel. */
     fun coverHalfWidthDp(screenWidthDp: Int): Int {
         if (screenWidthDp <= 0) return COVER_MIN_DP
         return (screenWidthDp * COVER_WIDTH_FRACTION).toInt().coerceAtLeast(1)
     }
 
     /**
-     * Hochformat: Cover möglichst über die halbe Breite.
+     * Hochformat: Cover möglichst über 40 % der Breite.
      * Die Höhe bleibt so, dass Titel, Transport, Scrollbereich und die 78-dp-Menütasten Platz behalten.
      */
     fun portraitCoverEdgeDp(screenWidthDp: Int, screenHeightDp: Int): Int {
@@ -69,8 +86,23 @@ object AutoDrive {
         return share.coerceAtLeast(1)
     }
 
-    fun transportButtonHeightDp(buttonWidthDp: Int): Int =
+    fun previousTransportButtonHeightDp(buttonWidthDp: Int): Int =
         buttonWidthDp.coerceIn(MIN_TOUCH_DP, BUTTON_HEIGHT_DP)
+
+    fun transportButtonHeightDp(buttonWidthDp: Int): Int {
+        val previous = previousTransportButtonHeightDp(buttonWidthDp)
+        return (previous * TRANSPORT_SCALE).toInt().coerceAtLeast(CONTROL_MIN_DP)
+    }
+
+    /**
+     * Anteil einer Taste in der Fünfer-Steuerungszeile.
+     * Die Tasten teilen die Spalte per Weight und dürfen schmaler als 76 dp werden.
+     */
+    fun controlButtonWidthDp(rowDp: Int, count: Int = CONTROL_COUNT, gapDp: Int = TRANSPORT_GAP_DP): Int {
+        if (count <= 0 || rowDp <= 0) return CONTROL_MIN_DP
+        val gaps = gapDp * (count - 1).coerceAtLeast(0)
+        return ((rowDp - gaps) / count).coerceAtLeast(1)
+    }
 
     /**
      * Querformat erst, wenn die App-Fläche klar breiter als hoch ist.

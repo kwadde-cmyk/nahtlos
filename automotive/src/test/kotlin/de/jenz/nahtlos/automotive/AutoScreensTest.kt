@@ -74,15 +74,21 @@ class AutoScreensTest {
         val cover = AutoDrive.coverEdgeDp(portrait, driving = false)
         assertTrue(AutoDrive.CHROME_WITHOUT_COVER_DP + cover <= portrait)
         assertEquals(AutoDrive.COVER_PARKED_DP, AutoDrive.coverEdgeDp(1100, driving = false))
-        assertEquals(341, AutoDrive.coverHalfWidthDp(portrait))
-        assertEquals(341, AutoDrive.portraitCoverEdgeDp(portrait, 1100))
+        assertEquals(272, AutoDrive.coverHalfWidthDp(portrait))
+        assertEquals(272, AutoDrive.portraitCoverEdgeDp(portrait, 1100))
         assertTrue(AutoDrive.portraitCoverEdgeDp(portrait, 500) < AutoDrive.coverHalfWidthDp(portrait))
-        assertEquals(341, AutoDrive.portraitCoverEdgeDp(portrait, 800))
-        assertTrue(AutoDrive.portraitCoverEdgeDp(portrait, 800) > (800 * 0.38f).toInt())
-        val transportRow = portrait - 32 - AutoDrive.coverHalfWidthDp(portrait) - 12
-        val transport = AutoDrive.transportButtonWidthDp(transportRow)
-        assertTrue(transport * AutoDrive.TRANSPORT_COUNT + AutoDrive.TRANSPORT_GAP_DP * 2 <= transportRow)
-        assertTrue(AutoDrive.transportButtonHeightDp(transport) >= AutoDrive.MIN_TOUCH_DP)
+        assertEquals(272, AutoDrive.portraitCoverEdgeDp(portrait, 800))
+        val transportRow = portrait - 36 - AutoDrive.coverHalfWidthDp(portrait) - AutoDrive.COVER_INFO_GAP_DP
+        val transport = AutoDrive.controlButtonWidthDp(transportRow)
+        assertTrue(transport * AutoDrive.CONTROL_COUNT + AutoDrive.TRANSPORT_GAP_DP * 4 <= transportRow)
+        assertTrue(AutoDrive.transportButtonHeightDp(transport) >= AutoDrive.CONTROL_MIN_DP)
+        val wideRow = 900 - 36 - AutoDrive.coverHalfWidthDp(900) - AutoDrive.COVER_INFO_GAP_DP
+        val wideButton = AutoDrive.controlButtonWidthDp(wideRow)
+        assertTrue(wideButton * AutoDrive.CONTROL_COUNT + AutoDrive.TRANSPORT_GAP_DP * 4 <= wideRow)
+        assertTrue(AutoDrive.transportButtonHeightDp(wideButton) >= AutoDrive.CONTROL_MIN_DP)
+        assertEquals(0.4f, AutoDrive.COVER_WIDTH_FRACTION)
+        assertEquals(280, AutoDrive.coverHalfWidthDp(700))
+        assertEquals(360, AutoDrive.coverHalfWidthDp(900))
     }
 
     @Test
@@ -93,6 +99,18 @@ class AutoScreensTest {
         assertTrue(AutoDrive.MENU_CARD_HEIGHT_DP >= 76)
         assertEquals(78, AutoDrive.MENU_CARD_HEIGHT_DP)
         assertTrue(AutoDrive.COMPACT_ACTION_HEIGHT_DP in 56..78)
+        assertEquals(76, AutoDrive.CONTROL_MIN_DP)
+        assertEquals(5, AutoDrive.CONTROL_COUNT)
+        assertEquals(30, AutoDrive.PLAY_ICON_DP)
+        assertEquals(43, AutoDrive.SKIP_GLYPH_DP)
+        assertEquals(48, AutoDrive.FEED_CHIP_HEIGHT_DP)
+        assertEquals(14, AutoDrive.FEED_CHIP_SP)
+        assertEquals(16, AutoDrive.MENU_TITLE_SP)
+        assertEquals(15, AutoDrive.MENU_BODY_SP)
+        assertEquals(14, AutoDrive.MENU_META_SP)
+        assertTrue(AutoDrive.transportButtonHeightDp(84) >= AutoDrive.CONTROL_MIN_DP)
+        assertTrue(AutoDrive.transportButtonHeightDp(152) <= (AutoDrive.BUTTON_HEIGHT_DP * AutoDrive.TRANSPORT_SCALE).toInt())
+        assertTrue(AutoDrive.controlButtonWidthDp(300) < AutoDrive.CONTROL_MIN_DP)
     }
 
     @Test

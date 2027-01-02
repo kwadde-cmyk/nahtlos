@@ -73,10 +73,58 @@ internal fun AutoActionButton(
             Text(
                 label,
                 color = ink,
-                fontSize = if (compact) 20.sp else 18.sp,
+                fontSize = if (compact) AutoDrive.COMPACT_LABEL_SP.sp else 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Kleiner Like- oder Zap-Chip im Nostr-Feed.
+ * Grauer Rahmen, Zap mit orangem Akzent. Höhe etwa 48 dp, Schrift 14 sp.
+ */
+@Composable
+internal fun FeedChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val ink = when {
+        !enabled -> Muted
+        accent -> HoppOrange
+        else -> OnPage
+    }
+    val stroke = if (accent) HoppOrange else FrameSoft
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(AutoDrive.FEED_CHIP_HEIGHT_DP.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = TileFill,
+        contentColor = ink,
+        border = BorderStroke(if (accent) 2.dp else Hairline, stroke),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
+    ) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                color = ink,
+                fontSize = AutoDrive.FEED_CHIP_SP.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
